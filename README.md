@@ -23,7 +23,7 @@ One company, one monorepo. Each product is a platform: **GymIsCooking**, **Vacat
 │   └── typescript-config/       # base tsconfig
 ├── docs/company-context.md      # how the company and its platforms fit together
 ├── tools/scripts/               # remove-platform.sh
-├── infra/                       # shared infrastructure (Terraform, later)
+├── infra/k8s/<platform>/        # Kubernetes manifests (Terraform and shared infra later)
 ├── .github/                     # CI, per-platform deploy workflows, Dependabot, CODEOWNERS
 └── .claude/                     # shared skills and commands
 ```
@@ -65,12 +65,20 @@ One lockfile, and one version of each shared dependency in the `catalog:` block 
 
 ## Deployment
 
-Each platform has its own workflow, `.github/workflows/deploy-<platform>.yml`, which runs only when that platform or `libraries/` changes. Pushes to `main` go to staging; production is a manual run. The deploy step is a placeholder: deploy target [TBC].
+Each platform has its own workflow, `.github/workflows/deploy-<platform>.yml`, which runs only when that platform or `libraries/` changes. Pushes to `main` go to staging; production is a manual run.
+
+**Hosting (gym pilot).** Each service is meant to run as its own container and Kubernetes pod. Gym is the pilot: a Fastify service with `GET /health` and `GET /workouts/today?userId=`, a multi-stage `Dockerfile` that uses `turbo prune` to include only gym and its libraries, and Deployment and Service manifests in `infra/k8s/gym`. Vacation and diet copy the pattern next. Pushing the image and applying the manifests are placeholders: registry and cluster [TBC].
+
+```sh
+docker build -f platforms/gym/services/api/Dockerfile -t gym-api .   # build from the repo root
+docker run --rm -p 3000:3000 gym-api
+curl localhost:3000/health
+```
 
 ## Adding and removing platforms
 
 - Add: `/new-platform <name>` in Claude Code, which copies the shape of `platforms/gym`.
-- Remove: `tools/scripts/remove-platform.sh <name>` shows what it would delete (dry run). Add `--yes` to apply. It deletes the platform folder, its deploy workflow and its `CODEOWNERS` lines, then rebuilds so anything that depended on it fails visibly.
+- Remove: `tools/scripts/remove-platform.sh <name>` shows what it would delete (dry run). Add `--yes` to apply. It deletes the platform folder, its deploy workflow, its `infra/k8s/<platform>` manifests and its `CODEOWNERS` lines, then rebuilds so anything that depended on it fails visibly.
 
 ## Contributing
 

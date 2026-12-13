@@ -6,7 +6,7 @@ One company, one Turborepo monorepo (pnpm workspaces, TypeScript). Shared instru
 
 - `platforms/gym/`, `platforms/vacation/`, `platforms/diet/` – GymIsCooking, VacationIsCooking, DietIsCooking (each has `services/api` = `@sic/<platform>-api`). Add more with `/new-platform <name>`.
 - `libraries/` – shared code: `@sic/shared`, `@sic/contracts` (types shared between platforms), `@sic/typescript-config`
-- `docs/` – company context; `tools/` – scripts; `infra/` – shared infrastructure
+- `docs/` – company context; `tools/` – scripts; `infra/` – Kubernetes manifests per platform (`infra/k8s/<platform>`) and shared infrastructure
 - `.github/` – CI, per-platform deploy workflows, Dependabot, `CODEOWNERS`
 - `.claude/skills/`, `.claude/commands/` – shared skills and slash commands
 
@@ -22,7 +22,7 @@ Workspace scope is `@sic/*`. Globs in `pnpm-workspace.yaml` name every level exp
 ## Commands
 
 - `pnpm install` – install (pnpm only; do not use npm or yarn)
-- `pnpm build` / `pnpm check-types` / `pnpm lint` / `pnpm dev` – run via Turborepo across workspaces
+- `pnpm build` / `pnpm check-types` / `pnpm test` / `pnpm lint` / `pnpm dev` – run via Turborepo across workspaces
 - `pnpm turbo run build --filter=@sic/gym-api` – one workspace and its dependencies
 - `pnpm deps:outdated` – list outdated dependencies
 - Add a dependency to one workspace: `pnpm --filter @sic/gym-api add <pkg>`; internal deps use `"workspace:*"`
@@ -34,6 +34,10 @@ Workspace scope is `@sic/*`. Globs in `pnpm-workspace.yaml` name every level exp
 - ESM with NodeNext: relative imports need the `.js` extension.
 - Commit `pnpm-lock.yaml` with the dependency change.
 - CI builds and type-checks only affected workspaces on pull requests.
+
+## Triggers
+
+- When the user says "update readme file", delegate to the `readme-updater` subagent (`.claude/agents/readme-updater.md`) with the Agent tool, and relay its summary. Do not edit `README.md` yourself. In Codex, follow the steps in that file directly.
 
 ## Working with two agents
 

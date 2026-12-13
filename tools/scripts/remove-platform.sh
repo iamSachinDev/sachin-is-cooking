@@ -15,6 +15,7 @@ fi
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 dir="platforms/$name"
 workflow=".github/workflows/deploy-$name.yml"
+k8s="infra/k8s/$name"
 
 if [[ ! -d "$root/$dir" ]]; then
   echo "no such platform: $dir" >&2
@@ -24,6 +25,7 @@ fi
 echo "Will remove:"
 echo "  $dir/"
 [[ -e "$root/$workflow" ]] && echo "  $workflow"
+[[ -d "$root/$k8s" ]] && echo "  $k8s/"
 echo "  CODEOWNERS lines mentioning /$dir/"
 
 echo
@@ -40,6 +42,7 @@ fi
 
 rm -rf "${root:?}/$dir"
 rm -f "$root/$workflow"
+rm -rf "${root:?}/$k8s"
 
 codeowners="$root/.github/CODEOWNERS"
 if [[ -f "$codeowners" ]]; then

@@ -33,11 +33,12 @@ Add another with `/new-platform <name>`.
 
 ## Deployment
 
-- Each platform deploys on its own from `.github/workflows/deploy-<platform>.yml`, triggered only by changes to that platform or to `libraries/`.
-- Pushes to `main` go to `staging`; `production` is a manual run. The deploy step is a placeholder: deploy target [TBC].
+- Each platform deploys on its own from `.github/workflows/deploy-<platform>.yml`, triggered only by changes to that platform, its `infra/k8s/<platform>` manifests or `libraries/`.
+- Hosting model: one container image and one Kubernetes Deployment per service. Gym is the pilot (Fastify service, `Dockerfile`, `infra/k8s/gym`); vacation and diet are still placeholders and copy the pattern next.
+- Pushes to `main` go to `staging`; `production` is a manual run. The workflow builds the image; pushing it and applying the manifests are placeholders: registry and cluster [TBC].
 
 ## Deleting a platform
 
 - `tools/scripts/remove-platform.sh <platform>` shows what it would remove (dry run). Add `--yes` to apply.
-- It deletes the platform folder, its deploy workflow and its `CODEOWNERS` lines, then reinstalls and rebuilds. Any other platform that depended on it fails the build, which tells you what to fix.
+- It deletes the platform folder, its deploy workflow, its `infra/k8s/<platform>` manifests and its `CODEOWNERS` lines, then reinstalls and rebuilds. Any other platform that depended on it fails the build, which tells you what to fix.
 - Recover with git if the removal was committed.

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "platforms/gym/**"
+      - "infra/k8s/gym/**"
       - "libraries/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -20,22 +21,15 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment || 'staging' }}
+    env:
+      IMAGE: gym-api:${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
+      # Builds from the repo root; the Dockerfile prunes the monorepo to gym and its libraries.
+      - name: Build image
+        run: docker build -f platforms/gym/services/api/Dockerfile -t "$IMAGE" .
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      # Builds gym and the libraries it depends on.
-      - name: Build
-        run: pnpm turbo run build --filter="@sic/gym-api..."
-
-      # Placeholder: replace with the real deploy. Target [TBC].
-      - name: Deploy
-        run: echo "Deploying @sic/gym-api to ${{ inputs.environment || 'staging' }}: deploy target [TBC]"
+      # Placeholder: push the image to a registry and apply infra/k8s/gym. Registry and cluster [TBC].
+      - name: Push and deploy
+        run: echo "Push $IMAGE and apply infra/k8s/gym to ${{ inputs.environment || 'staging' }}: registry and cluster [TBC]"
