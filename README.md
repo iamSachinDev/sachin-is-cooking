@@ -10,7 +10,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-ESM-3178C6?logo=typescript&logoColor=white)
 ![Fastify](https://img.shields.io/badge/Fastify-5-000000?logo=fastify&logoColor=white)
 
-[Platforms](#platforms) · [Quick start](#quick-start) · [How platforms link](#how-platforms-link) · [Deployment](#deployment) · [Add or remove](#adding-and-removing-platforms)
+[Platforms](#platforms) · [Quick start](#quick-start) · [How platforms link](#how-platforms-link) · [Life cycle](#life-cycle-adlc) · [Deployment](#deployment) · [Add or remove](#adding-and-removing-platforms)
 
 </div>
 
@@ -61,13 +61,17 @@ pnpm turbo run build --filter=@sic/diet-api
 │   ├── contracts/               # types shared between platforms
 │   ├── shared/                  # shared helpers
 │   └── typescript-config/       # base tsconfig
-├── docs/company-context.md      # how the company and its platforms fit together
+├── docs/
+│   ├── company-context.md       # how the company and its platforms fit together
+│   ├── adlc.md                  # Agentic Development Life Cycle
+│   ├── specs/                   # one spec per piece of work (TEMPLATE.md)
+│   └── decisions/               # records of hard-to-undo choices (TEMPLATE.md)
 ├── tools/scripts/               # remove-platform.sh (tools/generators is empty for now)
 ├── infra/k8s/gym/               # Kubernetes manifests, gym only so far (Terraform and shared infra later)
 ├── .github/                     # CI, per-platform deploy workflows, Dependabot, CODEOWNERS
 └── .claude/
     ├── agents/                  # readme-updater subagent
-    ├── commands/                # /new-platform, /new-service
+    ├── commands/                # /new-platform, /new-service, six /adlc-* commands
     └── skills/                  # monorepo (ours) and six vendored engineering skills
 ```
 
@@ -86,11 +90,11 @@ flowchart LR
 
 ## Shared context for agents
 
-Root `AGENTS.md` and `docs/company-context.md` hold company-wide context. Each platform has its own `AGENTS.md` (imported by `CLAUDE.md`). Claude Code and Codex load the nearest one for the folder they work in.
+Root `AGENTS.md`, `docs/company-context.md` and `docs/adlc.md` hold company-wide context (`CLAUDE.md` imports all three). Each platform has its own `AGENTS.md` (imported by `CLAUDE.md`). Claude Code and Codex load the nearest one for the folder they work in.
 
 | Kind | What is there |
 | --- | --- |
-| Commands | `/new-platform`, `/new-service` |
+| Commands | `/new-platform`, `/new-service`, `/adlc-spec`, `/adlc-plan`, `/adlc-build`, `/adlc-verify`, `/adlc-review`, `/adlc-ship` |
 | Skill (ours) | `monorepo`: how to add or remove platforms, services and libraries |
 | Skills (vendored) | spec-driven-development, test-driven-development, code-review-and-quality, security-and-hardening, git-workflow-and-versioning, api-and-interface-design |
 | Agent | `readme-updater` keeps this README current |
@@ -98,6 +102,21 @@ Root `AGENTS.md` and `docs/company-context.md` hold company-wide context. Each p
 The six vendored skills come unchanged from `addyosmani/agent-skills`; source and commit are in `.claude/skills/AGENT-SKILLS-SOURCE.md`. Do not edit them; upgrade by re-copying from a newer commit. Their examples use `npm`; in this repo use pnpm.
 
 To refresh this README, tell Claude Code "update readme file" and it delegates to `.claude/agents/readme-updater.md`. In Codex, follow the steps in that file.
+
+## Life cycle (ADLC)
+
+Work moves through six stages, one slash command each. You run the commands; an agent never starts the next stage on its own. Full rules are in `docs/adlc.md`.
+
+| Stage | Command | Gate to leave the stage |
+| --- | --- | --- |
+| Define | `/adlc-spec <idea>` | You approve `docs/specs/<slug>.md` |
+| Plan | `/adlc-plan <slug>` | You approve the task list |
+| Build | `/adlc-build <slug>` | Each task: failing test first, then passing |
+| Verify | `/adlc-verify` | `pnpm build`, `pnpm check-types`, `pnpm test` pass |
+| Review | `/adlc-review` | No open blocking finding |
+| Ship | `/adlc-ship <slug>` | You say "commit" and "push" |
+
+Small fixes (a typo, a one-line config change) can skip to Build and Verify. Changes to a contract, a deploy workflow or more than one platform use the full cycle.
 
 ## Upgrading dependencies
 
