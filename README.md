@@ -1,16 +1,56 @@
+<div align="center">
+
 # SachinIsCooking
 
-One company, one monorepo. Each product is a platform: **GymIsCooking**, **VacationIsCooking** and **DietIsCooking**. Built with pnpm workspaces and Turborepo (TypeScript).
+**One company. One monorepo. Three products.**
+
+![Node](https://img.shields.io/badge/Node-24-339933?logo=nodedotjs&logoColor=white)
+![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)
+![Turborepo](https://img.shields.io/badge/Turborepo-monorepo-EF4444?logo=turborepo&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-ESM-3178C6?logo=typescript&logoColor=white)
+![Fastify](https://img.shields.io/badge/Fastify-5-000000?logo=fastify&logoColor=white)
+
+[Platforms](#platforms) · [Quick start](#quick-start) · [How platforms link](#how-platforms-link) · [Deployment](#deployment) · [Add or remove](#adding-and-removing-platforms)
+
+</div>
+
+---
+
+Each product is a platform under `platforms/`: **GymIsCooking**, **VacationIsCooking** and **DietIsCooking**. They share code only through `libraries/`, and each can be deployed or deleted on its own.
 
 ## Platforms
 
-| Platform | Folder | Package |
-| --- | --- | --- |
-| GymIsCooking | `platforms/gym` | `@sic/gym-api` |
-| VacationIsCooking | `platforms/vacation` | `@sic/vacation-api` |
-| DietIsCooking | `platforms/diet` | `@sic/diet-api` |
+| Platform | Folder | Package | Status |
+| --- | --- | --- | --- |
+| GymIsCooking | `platforms/gym` | `@sic/gym-api` | Pilot: Fastify service, Dockerfile, k8s manifests, tests |
+| VacationIsCooking | `platforms/vacation` | `@sic/vacation-api` | Placeholder service |
+| DietIsCooking | `platforms/diet` | `@sic/diet-api` | Placeholder service |
 
-## Layout
+## Quick start
+
+Requires Node 24 and pnpm 11 (pinned in `package.json`).
+
+```sh
+pnpm install
+pnpm build          # build everything, cached by Turborepo
+pnpm check-types    # type-check everything
+pnpm test           # run tests (builds first); only gym has a test script today
+node platforms/gym/services/api/dist/index.js
+```
+
+Work on one platform and what it depends on:
+
+```sh
+pnpm turbo run build --filter=@sic/diet-api
+```
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Watch mode across workspaces |
+| `pnpm lint` | Lint via Turborepo |
+| `pnpm deps:outdated` | List outdated dependencies |
+
+## Repo layout
 
 ```
 .
@@ -31,51 +71,51 @@ One company, one monorepo. Each product is a platform: **GymIsCooking**, **Vacat
     └── skills/                  # monorepo (ours) and six vendored engineering skills
 ```
 
-## Getting started
-
-Requires Node 24 and pnpm 11 (pinned in `package.json`).
-
-```sh
-pnpm install
-pnpm build          # build everything, cached by Turborepo
-pnpm check-types    # type-check everything
-pnpm test           # run tests (builds first); gym is the only platform with a test script today
-node platforms/gym/services/api/dist/index.js
-```
-
-Work on one platform and what it depends on:
-
-```sh
-pnpm turbo run build --filter=@sic/diet-api
-```
-
 ## How platforms link
 
-Platforms never import each other. They share types only through `libraries/contracts`:
+Platforms never import each other. They share types only through `libraries/contracts` (`@sic/contracts`).
 
-- `WorkoutSummary`: produced by gym, consumed by diet
-- `TripSummary`: produced by vacation, usable by gym and diet
-- `UserProfile`: shared by all
+```mermaid
+flowchart LR
+    gym[GymIsCooking] -- WorkoutSummary --> diet[DietIsCooking]
+    vacation[VacationIsCooking] -- TripSummary --> gym
+    vacation -- TripSummary --> diet
+```
 
-Rename a field in a contract and every platform that uses it fails to build in the same PR.
+`UserProfile` is shared by all three. Rename a field in a contract and every platform that uses it fails to build in the same PR. Runtime calls between platforms go through their APIs, never shared databases.
 
-## Shared context
+## Shared context for agents
 
-Root `AGENTS.md` and `docs/company-context.md` hold company-wide context. Each platform has its own `AGENTS.md` (imported by `CLAUDE.md`). Claude Code and Codex load the nearest one for the folder they work in. Skills, commands and agents live in `.claude/`.
+Root `AGENTS.md` and `docs/company-context.md` hold company-wide context. Each platform has its own `AGENTS.md` (imported by `CLAUDE.md`). Claude Code and Codex load the nearest one for the folder they work in.
 
-- Commands: `/new-platform`, `/new-service`.
-- Skills: `monorepo` (how to add or remove platforms, services and libraries; ours) and six engineering skills vendored unchanged from `addyosmani/agent-skills`: spec-driven-development, test-driven-development, code-review-and-quality, security-and-hardening, git-workflow-and-versioning and api-and-interface-design. Source and commit are in `.claude/skills/AGENT-SKILLS-SOURCE.md`. Do not edit them; upgrade by re-copying from a newer commit. Their examples use `npm`; in this repo use pnpm.
-- Agent: `readme-updater` (`.claude/agents/readme-updater.md`) keeps this README current. Tell Claude Code "update readme file" and it delegates to that agent. In Codex, follow the steps in the agent file.
+| Kind | What is there |
+| --- | --- |
+| Commands | `/new-platform`, `/new-service` |
+| Skill (ours) | `monorepo`: how to add or remove platforms, services and libraries |
+| Skills (vendored) | spec-driven-development, test-driven-development, code-review-and-quality, security-and-hardening, git-workflow-and-versioning, api-and-interface-design |
+| Agent | `readme-updater` keeps this README current |
+
+The six vendored skills come unchanged from `addyosmani/agent-skills`; source and commit are in `.claude/skills/AGENT-SKILLS-SOURCE.md`. Do not edit them; upgrade by re-copying from a newer commit. Their examples use `npm`; in this repo use pnpm.
+
+To refresh this README, tell Claude Code "update readme file" and it delegates to `.claude/agents/readme-updater.md`. In Codex, follow the steps in that file.
 
 ## Upgrading dependencies
 
-One lockfile, and one version of each shared dependency in the `catalog:` block of `pnpm-workspace.yaml`. Change a version there, run `pnpm install`, then `pnpm build && pnpm check-types`. `pnpm deps:outdated` lists what is behind, and Dependabot opens weekly grouped PRs.
+One lockfile, and one version of each shared dependency in the `catalog:` block of `pnpm-workspace.yaml`.
+
+1. Change a version in the `catalog:` block.
+2. Run `pnpm install`.
+3. Run `pnpm build && pnpm check-types`.
+
+`pnpm deps:outdated` lists what is behind, and Dependabot opens weekly grouped PRs.
 
 ## Deployment
 
 Each platform has its own workflow, `.github/workflows/deploy-<platform>.yml`, which runs only when that platform or `libraries/` changes. Pushes to `main` go to staging; production is a manual run.
 
-**Hosting (gym pilot).** Each service is meant to run as its own container and Kubernetes pod. Gym is the pilot: a Fastify service with `GET /health` and `GET /workouts/today?userId=`, a multi-stage `Dockerfile` that uses `turbo prune` to include only gym and its libraries, and Deployment and Service manifests in `infra/k8s/gym`. Vacation and diet copy the pattern next. Pushing the image and applying the manifests are placeholders: registry and cluster [TBC].
+**Hosting (gym pilot).** Each service is meant to run as its own container and Kubernetes pod. Gym is the pilot: a Fastify service with `GET /health` and `GET /workouts/today?userId=`, a multi-stage `Dockerfile` that uses `turbo prune` to include only gym and its libraries, and Deployment and Service manifests in `infra/k8s/gym`. Vacation and diet copy the pattern next.
+
+> Pushing the image and applying the manifests are placeholders. Registry and cluster: [TBC].
 
 ```sh
 docker build -f platforms/gym/services/api/Dockerfile -t gym-api .   # build from the repo root
@@ -85,8 +125,8 @@ curl localhost:3000/health
 
 ## Adding and removing platforms
 
-- Add: `/new-platform <name>` in Claude Code, which copies the shape of `platforms/gym`.
-- Remove: `tools/scripts/remove-platform.sh <name>` shows what it would delete (dry run). Add `--yes` to apply. It deletes the platform folder, its deploy workflow, its `infra/k8s/<platform>` manifests and its `CODEOWNERS` lines, then rebuilds so anything that depended on it fails visibly.
+- **Add:** `/new-platform <name>` in Claude Code, which copies the shape of `platforms/gym`.
+- **Remove:** `tools/scripts/remove-platform.sh <name>` shows what it would delete (dry run). Add `--yes` to apply. It deletes the platform folder, its deploy workflow, its `infra/k8s/<platform>` manifests and its `CODEOWNERS` lines, then rebuilds so anything that depended on it fails visibly.
 
 ## Contributing
 
