@@ -1,10 +1,28 @@
-# Start here: how to work in this monorepo
+<div align="center">
 
-For you, or any teammate or agent opening this repo for the first time. Read it once, top to bottom (about 10 minutes). It tells you where things are, how work flows, and how a spec-driven change starts.
+# 🧭 Start here
+
+**How to approach this monorepo, and how a spec-driven change begins.**
+
+About 10 minutes to read. After that you know where things are, how work flows, and what to type first.
+
+</div>
+
+> [!TIP]
+> In a hurry? Read sections 1 and 4. Everything else is reference.
+
+---
 
 ## 1. The shape in one minute
 
 One company, one repo. Each product is a **platform** (`platforms/gym`, `platforms/vacation`, `platforms/diet`). Platforms never import each other; they share only types, through `libraries/contracts` (`@sic/contracts`). Each platform can be built, deployed and deleted on its own.
+
+```mermaid
+flowchart LR
+    P[platforms/*] --> C[libraries/contracts]
+    P --> S[libraries/shared]
+    P -. never .-> P
+```
 
 | You want to know | Open |
 | --- | --- |
@@ -25,29 +43,34 @@ One company, one repo. Each product is a **platform** (`platforms/gym`, `platfor
    pnpm test
    ```
 3. Open the platform you will touch: its `AGENTS.md` first, then `services/<name>/src/`.
-4. If you use Graphify, install its CLI once (`uv tool install graphifyy`) and run `graphify update .`. It is optional; see `README.md`.
+4. Optional: install Graphify once (`uv tool install graphifyy`) and run `graphify update .`. See `README.md`.
 
 ## 3. The rules that matter
 
-- pnpm only. Shared dependencies use `"catalog:"`, with the version set once in `pnpm-workspace.yaml`.
-- Relative imports need the `.js` extension (ESM with NodeNext).
-- Need data from another platform? Do not import it. Add or extend a contract in `libraries/contracts`; that rebuilds every platform that uses it in the same pull request.
-- Move code as it is before improving it.
-- Commit and push only when you ask. Agents never do it on their own.
-- Anything unconfirmed (owner, registry, cluster, figures) is written as [TBC], never guessed.
+| Rule | Why it exists |
+| --- | --- |
+| pnpm only; shared dependencies use `"catalog:"`, versions set once in `pnpm-workspace.yaml` | one version of everything |
+| Relative imports need the `.js` extension (ESM with NodeNext) | the build fails without it |
+| Need data from another platform? Add or extend a contract in `libraries/contracts`. Never import it | a contract change rebuilds every user in the same pull request |
+| Move code as it is before improving it | keeps reviews small and safe |
+| Commit and push only when you ask | agents never do it on their own |
+| Anything unconfirmed (owner, registry, cluster, figures) is written as [TBC] | nothing is guessed |
 
 ## 4. How a spec-driven change starts
 
 Every real change follows six stages, and **you run each one**. The agent stops at the end of a stage and waits.
 
-```
-/adlc-spec  →  /adlc-plan  →  /adlc-build  →  /adlc-verify  →  /adlc-review  →  /adlc-ship
+```mermaid
+flowchart LR
+    A["/adlc-spec<br/>Define"] --> B["/adlc-plan<br/>Plan"] --> C["/adlc-build<br/>Build"] --> D["/adlc-verify<br/>Verify"] --> E["/adlc-review<br/>Review"] --> F["/adlc-ship<br/>Ship"]
 ```
 
-### Step 0: decide the size
+### Step 0: pick the size
 
-- **Typo, one-line config, comment fix:** skip to build and verify, and say so in the commit message.
-- **Anything else, or anything touching a contract, a deploy workflow or more than one platform:** full cycle, starting below.
+| Change | Path |
+| --- | --- |
+| Typo, one-line config, comment fix | Skip to build and verify; say so in the commit message |
+| Anything else, or anything touching a contract, a deploy workflow or more than one platform | Full cycle, starting at Step 1 |
 
 ### Step 1: start with one sentence
 
@@ -57,24 +80,38 @@ Say what you want, in plain words, as the argument of `/adlc-spec`:
 /adlc-spec gym shows a weekly workout summary that diet can use
 ```
 
-(That idea is only an illustration; use your own.) The agent then:
+> [!NOTE]
+> That idea is only an illustration. Use your own.
 
-1. asks you the few questions that change the spec (it will not interview you for ten minutes);
+The agent then:
+
+1. asks the few questions that change the spec (no ten-minute interview);
 2. copies `docs/specs/TEMPLATE.md` to `docs/specs/<slug>.md` and fills in the problem, goal and non-goals, behaviour, open questions and how it will be verified;
 3. names the platforms touched and any `@sic/contracts` change;
 4. **writes no code**, and stops.
 
 ### Step 2: read and approve the spec
 
-Open `docs/specs/<slug>.md`. Check three things: is the problem right, is the "not doing" list honest, and can each behaviour line be tested? Fix it by editing the file or telling the agent. When you are happy, set `Status: approved` in the file (or tell the agent to). Nothing moves forward without this.
+Open `docs/specs/<slug>.md` and check three things:
 
-### Step 3: plan, then build
+- [ ] Is the problem right?
+- [ ] Is the "not doing" list honest?
+- [ ] Can each behaviour line be tested?
 
-- `/adlc-plan <slug>` turns the approved spec into small ordered tasks in the same file. Any contract change comes first. You approve the task list.
-- `/adlc-build <slug>` does each task test-first: a failing test, then the code that makes it pass.
-- `/adlc-verify` runs `pnpm build`, `pnpm check-types` and `pnpm test` and reports the real result. Anything it could not run is listed, not called passing.
-- `/adlc-review` is a review by someone other than the author (a fresh subagent, or the other agent), covering quality and security.
-- `/adlc-ship` prepares the commit. It pushes only after you say "commit" and "push", as separate instructions.
+Fix it by editing the file or telling the agent. When you are happy, set `Status: approved` in the file (or tell the agent to).
+
+> [!IMPORTANT]
+> Nothing moves forward without this approval.
+
+### Step 3: plan, build, verify, review, ship
+
+| Stage | You type | What happens |
+| --- | --- | --- |
+| Plan | `/adlc-plan <slug>` | The approved spec becomes small ordered tasks in the same file. Any contract change comes first. You approve the list. |
+| Build | `/adlc-build <slug>` | Each task test-first: a failing test, then the code that makes it pass. |
+| Verify | `/adlc-verify` | Runs `pnpm build`, `pnpm check-types` and `pnpm test` and reports the real result. Anything it could not run is listed, not called passing. |
+| Review | `/adlc-review` | A review by someone other than the author (a fresh subagent, or the other agent): quality and security. |
+| Ship | `/adlc-ship` | Prepares the commit. It pushes only after you say "commit" and "push", as separate instructions. |
 
 ### What you end up with
 
@@ -82,17 +119,22 @@ Open `docs/specs/<slug>.md`. Check three things: is the problem right, is the "n
 - tested code and, for contract changes, every affected platform rebuilt;
 - an up-to-date `company/` folder, because `/adlc-ship` runs `pnpm company:update`.
 
-### If you get stuck
+<details>
+<summary><b>If you get stuck</b></summary>
 
 - The agent starts coding during Define or Plan: say "stay in the stage" and point it at `docs/adlc.md`.
 - You found extra work mid-build: it goes under "Later" in the spec, not into the code.
-- The spec is wrong halfway: go back to `/adlc-spec` and fix the spec first, then re-plan.
+- The spec is wrong halfway: go back to `/adlc-spec`, fix the spec first, then re-plan.
+
+</details>
 
 ## 5. Adding, changing and removing platforms
 
-- **Add:** `/new-platform <name>` copies the shape of `platforms/gym`. Run `/update-company <name>` afterwards to write its "What and why". For a new platform with real behaviour, start with `/adlc-spec` first.
-- **Change:** run the full cycle above. If it changes who produces or consumes a type, update that platform's `AGENTS.md` (`Produces:` and `Consumes:` lines); the company facts come from there.
-- **Remove:** `tools/scripts/remove-platform.sh <name>` is a dry run. Add `--yes` to apply. Then build, so anything that depended on it fails visibly.
+| Goal | How |
+| --- | --- |
+| Add | `/new-platform <name>` copies the shape of `platforms/gym`. Then `/update-company <name>` writes its "What and why". A platform with real behaviour starts with `/adlc-spec`. |
+| Change | Run the full cycle above. If it changes who produces or consumes a type, update that platform's `AGENTS.md` (`Produces:` and `Consumes:` lines); the company facts come from there. |
+| Remove | `tools/scripts/remove-platform.sh <name>` is a dry run. Add `--yes` to apply. Then build, so anything that depended on it fails visibly. |
 
 ## 6. Two agents, one repo
 
@@ -104,6 +146,6 @@ Claude Code and Codex read the same `AGENTS.md`. Work on separate branches or gi
 | --- | --- |
 | `pnpm company:check` fails (also in CI) | Run `pnpm company:update`, then commit the result |
 | `company/` shows [TBC] for an owner or purpose | Fix the source: the platform's `AGENTS.md` first lines and `Owner:` line, then update |
-| A new import of a contract is flagged in `company/linking.md` | Add it to the platform's `Produces:` or `Consumes:` line |
+| A new contract import is flagged in `company/linking.md` | Add it to the platform's `Produces:` or `Consumes:` line |
 | Graphify hooks or `/graphify` misbehave | Check the CLI is installed (`graphify --version`); if not, `uv tool install graphifyy`. What the hooks do without it is untested |
-| The gym container build or Kubernetes manifests | Not yet tested end to end here: it needs a Docker daemon (colima) and kubectl |
+| Gym container build or Kubernetes manifests | Not yet tested end to end here: needs a Docker daemon (colima) and kubectl |
