@@ -1,6 +1,6 @@
 # Backend Engineering Standards
 
-Status: approved
+Status: planned
 Slug: backend-engineering-standards
 Platforms touched: libraries and docs first; gym API as the first adopter. Vacation and diet adopt it when they get a backend.
 Date: 14 Dec 2026
@@ -44,7 +44,7 @@ Checked in the repo on 14 Dec 2026 (read-only):
 10. Email sign-in safeguards: single-use atomic token consumption, expiry, attempt limits, resend cooldown, enumeration-safe responses, a unique index on the verified email so concurrent sign-ups cannot create two accounts.
 
 **Required before production release:**
-11. Readiness and liveness endpoints wired into `infra/k8s/gym` [TBC whether probes exist today].
+11. Readiness and liveness probes. Checked 14 Dec 2026: `infra/k8s/gym/deployment.yaml` already has both on `/health` and sets resources. What remains is making readiness reflect the database once one exists.
 12. Backups, point-in-time recovery where hosting supports it, a tested restore, and a rule that deleted customer data is not resurrected after a restore. RPO and RTO [TBC, owner].
 13. Metrics (rate, errors, duration; saturation), alerts tied to customer impact, SLOs [TBC], runbooks for the top failure modes.
 14. Encryption in transit and at rest; the field-level encryption decision (query limits, key rotation, recovery) recorded in an ADR.
@@ -69,7 +69,7 @@ Checked in the repo on 14 Dec 2026 (read-only):
 29. Exactly-once processing: never claimed. The goal is effectively-once outcomes through idempotent operations and durable state.
 
 ### Where the standards live (concise, progressive disclosure)
-30. One reference page, `docs/engineering/backend-standards.md`, holds the 12-question decision framework and the classification above. `AGENTS.md` gets one line pointing to it. Nothing is duplicated into skills or per-platform files.
+30. One reference page, `docs/backend-standards.md`, holds the 12-question decision framework and the classification. It was written by another session on 14 Dec 2026 (uncommitted at the time of planning), and the merge decision of the same day is to adopt it instead of creating a second page. `AGENTS.md` already points to it. Nothing is duplicated into skills or per-platform files.
 31. One constraints file, `docs/constraints.md`, holds the measurable gates: each has a number or a command, an owner and the stage where it is checked. Numbers are [TBC] until the owner sets them.
 32. Each significant workflow spec answers the 12 questions in a short table (applied, deferred, or not needed, and why).
 33. Hard-to-undo choices get ADRs in `docs/decisions/`: database and replica-set mode, job mechanism, AI provider, field-level encryption, object storage.
@@ -85,18 +85,60 @@ Checked in the repo on 14 Dec 2026 (read-only):
 - [TBC] Skills. The brief names eight skills that are not installed: `constraint-driven-development`, `doubt-driven-development`, `source-driven-development`, `incremental-implementation`, `performance-optimization`, `observability-and-instrumentation`, `documentation-and-adrs`, `ci-cd-and-automation`. Repo rules say vendored skills are not edited and are upgraded by re-copying from `addyosmani/agent-skills`. Do you want them added, and from which commit? Until then this spec uses the six installed skills.
 - [TBC] Does this standard also bind vacation and diet now, or only when they get a backend? Recommended: gym first.
 - [TBC] RPO, RTO, SLOs, rate and size limits, retention periods, quotas.
-- [TBC] Whether `infra/k8s/gym` already defines probes and resource limits.
+- Resolved 14 Dec 2026: `infra/k8s/gym` defines readiness and liveness probes and resources (see item 11).
 - [TBC] Hosting: MongoDB replica set or not, object storage, region, secrets store (shared with `smart-profile-import`).
 - [TBC] Legal and security review of retention, backups and deletion-versus-restore.
 
 ## Tasks
 
-Filled in by `/adlc-plan` after this spec is approved. Small and ordered; each one testable.
+Planned 14 Dec 2026. No `@sic/contracts` change and no route change, so no platform rebuilds because of this spec. Tasks 1 to 3 and 7 to 10 are documentation; tasks 4 and 5 change CI. Application safeguards (idempotency, ownership checks, state machines, redaction) are built under each feature's own spec, not here. Decisions D1 and D2 get ADRs below; D3 is closed because the reference page already fixes 422, 409 and 412.
 
-- [ ] 1. ...
+- [ ] 1. Adopt the reference page.
+  - Acceptance: `docs/backend-standards.md`, ADR `docs/decisions/0001-backend-standards-applied-by-risk.md` and the `AGENTS.md` "Backend standards" section (written by another session, uncommitted in the main folder) are committed by their owner session, and the owner approves the ADR (status `proposed` to `accepted`) [TBC owner]. This task copies and edits none of them.
+  - Verify: `git log -- docs/backend-standards.md docs/decisions/0001-backend-standards-applied-by-risk.md` shows commits; `grep -n "backend-standards" AGENTS.md` finds the section; `pnpm company:check` and `gitleaks git --redact --no-banner .` pass.
+  - Files: those three, owned by the other session.
+- [ ] 2. Reconcile the two classifications.
+  - Acceptance: every item 1 to 29 above maps to a section of the reference page or is marked dropped, in a short checklist added to this spec. Known differences to settle: (a) load-test baseline: before production here, at scale there [TBC owner]; (b) home of the measurable gates: `docs/constraints.md` here, a table inside the reference page there [TBC owner]. The reference page wins where the owner has no preference.
+  - Verify: the checklist has no unmapped item; owner reads it.
+  - Files: this spec; `docs/backend-standards.md` only if the owner approves a change.
+- [ ] 3. Add the 12-question "Backend review" subsection to the spec template.
+  - Acceptance: `docs/specs/TEMPLATE.md` has an optional "Backend review" subsection with the 12 questions, one line each, and keeps all existing headings.
+  - Verify: `grep -c "Backend review" docs/specs/TEMPLATE.md` returns 0 before and 1 after; `pnpm company:check` passes.
+  - Files: `docs/specs/TEMPLATE.md`.
+- [ ] 4. Run tests in CI.
+  - Acceptance: `ci.yml` runs `pnpm turbo run test` for affected workspaces on pull requests (same filter as build) and for all workspaces on `main`. Today only `@sic/gym-api` defines `test`. Done once here; `smart-profile-import` prerequisite 2 points to this task. Ask first: CI change.
+  - Verify: `actionlint .github/workflows/ci.yml` is clean; on a throwaway branch a deliberately failing test makes the CI job fail, then it is removed.
+  - Files: `.github/workflows/ci.yml`.
+- [ ] 5. Add a dependency audit gate.
+  - Acceptance: `ci.yml` runs `pnpm audit --audit-level=high --prod`. Whether it blocks merges or only warns, and the severity threshold, are [TBC owner]. Ask first: CI change.
+  - Verify: run the command locally and record the result in the task; `actionlint` is clean; if it blocks, a known-vulnerable test dependency on a throwaway branch fails the step.
+  - Files: `.github/workflows/ci.yml`.
+- [ ] 6. Decide lint tooling.
+  - Acceptance: ADR `docs/decisions/0002-lint-tooling.md` records the choice (for example ESLint via `catalog:`) or an explicit deferral. No config or dependency is added until the owner approves. The current baseline is recorded: root `pnpm lint` exists, but no workspace defines `lint`. Ask first: new dependency.
+  - Verify: the ADR has every section of `docs/decisions/TEMPLATE.md`; the baseline result of `pnpm lint` is pasted into Context.
+  - Files: `docs/decisions/0002-lint-tooling.md`.
+- [ ] 7. ADR for the job mechanism (D1).
+  - Acceptance: `docs/decisions/0003-job-mechanism.md` records MongoDB-backed jobs (lease plus conditional update) for the MVP, and BullMQ with Redis only when a measured need appears. It cites `smart-profile-import` behaviours 13 and 17.
+  - Verify: all template sections present; both options listed with why not.
+  - Files: `docs/decisions/0003-job-mechanism.md`.
+- [ ] 8. ADR for transactions and hosting (D2).
+  - Acceptance: `docs/decisions/0004-transactions-and-hosting.md`, status `proposed`, states that the choice waits for the MongoDB replica-set hosting decision [TBC], and records the fallback (idempotent upserts plus a repair re-run).
+  - Verify: all template sections present; the open dependency is named as [TBC].
+  - Files: `docs/decisions/0004-transactions-and-hosting.md`.
+- [ ] 9. Create the constraints file, only if task 2 chooses it as the home of the gates.
+  - Acceptance: `docs/constraints.md` lists each gate with a command or a number, an owner and the stage where it is checked. Gates that exist today (build, type-check, secret scan, company check) match `ci.yml`; the rest are [TBC]. If task 2 puts the gates in the reference page, this task is dropped and recorded here.
+  - Verify: every row has a command or [TBC]; the four present gates match `.github/workflows/ci.yml`.
+  - Files: `docs/constraints.md`.
+- [ ] 10. Hand the backend review to the feature specs.
+  - Acceptance: the 12-question table for `smart-profile-import` and `gym-web-dashboard` is written as proposed text and sent to their owner session. This task does not edit either spec; the owner commits the answers.
+  - Verify: both specs show a non-empty "Backend review" subsection after the owner commits it.
+  - Files: none here; `docs/specs/smart-profile-import.md` and `docs/specs/gym-web-dashboard.md` are owned elsewhere.
 
 ## Later
 
+- Follow-up specs that the standards require and that do not exist yet: email authentication and the MongoDB store (prerequisites of `smart-profile-import`); gym API operations (readiness that includes the database, rate limiting, payload limits, metrics, runbooks); data recovery (backups, restore test, RPO and RTO, deletion-after-restore).
+- ADRs owned by those specs: field-level encryption and key management, AI provider, object storage, MongoDB replica-set hosting.
+- Adding the eight skills named in the brief by re-copying from `addyosmani/agent-skills` (owner decision).
 - A reusable idempotency and state-transition helper in `libraries/shared`, only after a second workflow needs it.
 - Property-based and fault-injection tests; load testing beyond the baseline.
 - Tracing, caching and per-customer cost tracking (see items 21-25).
