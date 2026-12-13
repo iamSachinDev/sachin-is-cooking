@@ -1,6 +1,6 @@
 # Secret scanning (gitleaks hook and CI)
 
-Status: draft
+Status: planned
 Slug: secret-scanning
 Platforms touched: none (repo-level). Files expected: `.githooks/pre-commit`, `.github/workflows/ci.yml`, `AGENTS.md` and `docs/guide.md` (how to enable the hook), possibly a `.gitleaks.toml`. No `@sic/contracts` change.
 Date: 13 Dec 2026
@@ -47,9 +47,15 @@ Contract change: none.
 
 ## Tasks
 
-Filled in by `/adlc-plan`. Small and ordered; each one testable.
+Approved by the user on 13 Dec 2026, with the open questions left as the assumptions above (manual hook enabling, fail closed, narrow file-type list, finding goes to you). Small and ordered; each one testable. No `@sic/contracts` change, so nothing touches `libraries/` and no platform rebuilds. The synthetic fake secret used in tests must be **built at run time** (for example by joining two string parts), never written as a literal, or gitleaks would flag the repo's own test file.
 
-- [ ] 1. (to be planned)
+- [ ] 1. **Choose the CI gitleaks version and verify its checksum.** Pick the version (assumed: the newer 8.30.1 that ai-forge uses, unless you prefer your local 8.27.2), download the Linux x64 release asset, compute its SHA-256 and compare it with the checksums file published in that GitHub release. Record the version and verified checksum for task 3; do not copy ai-forge's checksum without checking. Files: none changed (the result is used in task 3). Test: the computed SHA-256 equals the value in the release's published checksums file.
+- [ ] 2. **Pre-commit hook and its test.** Add `.githooks/pre-commit` (POSIX sh): refuse staged `.env*` (not `.env.example`), `*.pem`, `*.p12`, `*.pfx`, `client_secret*.json`; refuse when gitleaks is not on `PATH` with install help; otherwise run `gitleaks git --staged --redact --no-banner .`; fail closed; never print the secret. Add `tools/scripts/test-pre-commit.sh`, which builds a temporary git repo, points `core.hooksPath` at a copy of the hook, and checks statements 1 to 4. Files: `.githooks/pre-commit` (executable), `tools/scripts/test-pre-commit.sh`. Test: the script passes. It covers a runtime-built fake secret (blocked, not printed), a clean change (allowed), gitleaks hidden from `PATH` (blocked with install message), and a staged `.env` (blocked) next to `.env.example` (allowed). Write the test before the hook so it fails first.
+- [ ] 3. **CI `gitleaks` job.** Add a job named `gitleaks` to `.github/workflows/ci.yml` with `permissions: contents: read`, `fetch-depth: 0` and `persist-credentials: false`, installing the pinned release from task 1 with a SHA-256 check, then `gitleaks git --redact --no-banner .` (no `-v`). Keep the repo's existing action style (`@v4` tags) and leave the current `build` job unchanged. Files: `.github/workflows/ci.yml`. Test: the YAML parses; the install and scan commands, run in a clean temp directory against this repo's history, exit 0; the job name is `gitleaks`. The job itself can only be proven on GitHub (see task 5).
+- [ ] 4. **Docs.** Add a short "Secret scanning" section to `AGENTS.md`: install gitleaks (`brew install gitleaks`), enable with `git config core.hooksPath .githooks` once per clone, scan commands, and on a finding stop, do not rewrite history, tell the maintainer. Add the enable step to `docs/guide.md` (first 15 minutes) and a row to its "When something looks wrong" table. Do not edit `README.md` (use "update readme file" for that). Files: `AGENTS.md`, `docs/guide.md`. Test: `grep` finds the section and the `core.hooksPath` line in both files; `pnpm company:check` still passes.
+- [ ] 5. **Verify, then prove it on GitHub.** Locally: run `tools/scripts/test-pre-commit.sh`, `gitleaks git --redact --no-banner .` (exit 0), `pnpm build`, `pnpm check-types`, `pnpm test`, `pnpm company:check`. Enabling the hook in this clone (`git config core.hooksPath .githooks`) is a one-time step for **you** to approve, since it affects every later commit. Proving the CI job needs a pushed branch: a clean run, and a run with a runtime-built fake secret on a throwaway branch that must fail with no secret in the log. Pushing that branch needs your explicit go-ahead; until it is done, the CI job is reported as **unverified**. Files: none changed. Test: all commands exit 0, and the two CI runs behave as described.
+
+Order matters: 1 gives task 3 its version and checksum; 2 and 3 are otherwise independent; 4 describes what 2 and 3 built; 5 last. No task changes any platform, route or contract.
 
 ## Later
 
