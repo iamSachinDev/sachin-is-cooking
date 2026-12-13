@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Pull requests: only workspaces changed against main (and their dependents).
+      - name: Build and type-check (affected)
+        if: github.event_name == 'pull_request'
+        run: pnpm turbo run build check-types --filter="...[origin/${{ github.base_ref }}]"
+
+      # Pushes to main: everything.
+      - name: Build and type-check (all)
+        if: github.event_name == 'push'
+        run: pnpm turbo run build check-types

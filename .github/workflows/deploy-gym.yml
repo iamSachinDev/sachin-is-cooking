@@ -1,0 +1,41 @@
+name: Deploy gym
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "platforms/gym/**"
+      - "libraries/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Where to deploy"
+        type: choice
+        options: [staging, production]
+        default: staging
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Builds gym and the libraries it depends on.
+      - name: Build
+        run: pnpm turbo run build --filter="@sic/gym-api..."
+
+      # Placeholder: replace with the real deploy. Target [TBC].
+      - name: Deploy
+        run: echo "Deploying @sic/gym-api to ${{ inputs.environment || 'staging' }}: deploy target [TBC]"
