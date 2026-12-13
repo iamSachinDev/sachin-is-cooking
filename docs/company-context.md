@@ -7,12 +7,15 @@ One company, one repo. Each product is a platform under `platforms/`. Every agen
 | Platform | Folder | Purpose | Owner |
 | --- | --- | --- | --- |
 | GymIsCooking | `platforms/gym` | Workouts and training | [TBC] |
+| VacationIsCooking | `platforms/vacation` | Trip planning | [TBC] |
+| DietIsCooking | `platforms/diet` | Nutrition and meal planning | [TBC] |
 
-Planned: VacationIsCooking (`platforms/vacation`), DietIsCooking (`platforms/diet`). Add one with `/new-platform <name>`.
+Add another with `/new-platform <name>`.
 
 ## Linking platforms
 
-- Platforms never import each other. Shared types go in `libraries/contracts` (`@sic/contracts`), created when the second platform needs to share something with gym.
+- Platforms never import each other. They share types only through `libraries/contracts` (`@sic/contracts`).
+- Shared entities today: `UserProfile`, `WorkoutSummary` (gym → diet), `TripSummary` (vacation → gym, diet).
 - A contract change rebuilds every platform that uses it, in the same PR, so a breaking rename fails CI before merge.
 - Runtime calls between platforms go through their APIs, never shared databases or imports.
 

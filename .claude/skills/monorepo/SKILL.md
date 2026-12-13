@@ -5,7 +5,7 @@ description: Layout, principles and rules for the SachinIsCooking company monore
 
 # SachinIsCooking monorepo
 
-One company, one repo. Each product (GymIsCooking, later VacationIsCooking, DietIsCooking) is a platform under `platforms/`. Read `docs/company-context.md` first.
+One company, one repo. Each product (GymIsCooking, VacationIsCooking, DietIsCooking) is a platform under `platforms/`. Read `docs/company-context.md` first.
 
 ## Where things go
 
@@ -14,7 +14,7 @@ One company, one repo. Each product (GymIsCooking, later VacationIsCooking, Diet
 | `platforms/<platform>/services/<name>/` | One backend service. Own `package.json`, build and start. |
 | `platforms/<platform>/web/<name>/`, `mobile/<name>/` | Web and mobile apps for that platform. |
 | `platforms/<platform>/AGENTS.md` + `CLAUDE.md` | Platform context: purpose, contracts, owner. |
-| `libraries/<name>/` | Code shared by two or more platforms (`shared`, `typescript-config`; `contracts` when a second platform appears). |
+| `libraries/<name>/` | Code shared by two or more platforms (`shared`, `contracts` for types shared between platforms, `typescript-config`). |
 | `docs/` | Company-level context. |
 | `tools/scripts/` | Scripts, including `remove-platform.sh`. |
 | `infra/` | Shared infrastructure (Terraform modules). |

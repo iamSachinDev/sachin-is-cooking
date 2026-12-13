@@ -4,8 +4,8 @@ One company, one Turborepo monorepo (pnpm workspaces, TypeScript). Shared instru
 
 ## Layout
 
-- `platforms/gym/` – GymIsCooking (`services/api` = `@sic/gym-api`). More platforms later: `/new-platform <name>`.
-- `libraries/` – shared code: `@sic/shared`, `@sic/typescript-config`
+- `platforms/gym/`, `platforms/vacation/`, `platforms/diet/` – GymIsCooking, VacationIsCooking, DietIsCooking (each has `services/api` = `@sic/<platform>-api`). Add more with `/new-platform <name>`.
+- `libraries/` – shared code: `@sic/shared`, `@sic/contracts` (types shared between platforms), `@sic/typescript-config`
 - `docs/` – company context; `tools/` – scripts; `infra/` – shared infrastructure
 - `.github/` – CI, per-platform deploy workflows, Dependabot, `CODEOWNERS`
 - `.claude/skills/`, `.claude/commands/` – shared skills and slash commands

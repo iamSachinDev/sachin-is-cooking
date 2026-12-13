@@ -10,6 +10,7 @@
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
+    "@sic/contracts": "workspace:*",
     "@sic/shared": "workspace:*"
   },
   "devDependencies": {

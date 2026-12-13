@@ -27,6 +27,12 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
+  libraries/contracts:
+    devDependencies:
+      '@sic/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+
   libraries/shared:
     devDependencies:
       '@sic/typescript-config':
@@ -35,8 +41,43 @@ importers:
 
   libraries/typescript-config: {}
 
+  platforms/diet/services/api:
+    dependencies:
+      '@sic/contracts':
+        specifier: workspace:*
+        version: link:../../../../libraries/contracts
+      '@sic/shared':
+        specifier: workspace:*
+        version: link:../../../../libraries/shared
+    devDependencies:
+      '@sic/typescript-config':
+        specifier: workspace:*
+        version: link:../../../../libraries/typescript-config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
+
   platforms/gym/services/api:
     dependencies:
+      '@sic/contracts':
+        specifier: workspace:*
+        version: link:../../../../libraries/contracts
+      '@sic/shared':
+        specifier: workspace:*
+        version: link:../../../../libraries/shared
+    devDependencies:
+      '@sic/typescript-config':
+        specifier: workspace:*
+        version: link:../../../../libraries/typescript-config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.8
+
+  platforms/vacation/services/api:
+    dependencies:
+      '@sic/contracts':
+        specifier: workspace:*
+        version: link:../../../../libraries/contracts
       '@sic/shared':
         specifier: workspace:*
         version: link:../../../../libraries/shared
