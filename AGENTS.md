@@ -1,6 +1,6 @@
 # SachinIsCooking
 
-One company, one Turborepo monorepo (pnpm workspaces, TypeScript). Shared instructions for Claude Code and Codex. Read `docs/company-context.md` for how platforms relate, and `.claude/skills/monorepo/SKILL.md` before adding or removing code.
+One company, one Turborepo monorepo (pnpm workspaces, TypeScript). Shared instructions for Claude Code and Codex. New here? Read `docs/guide.md` first. Read `docs/company-context.md` for how platforms relate, and `.claude/skills/monorepo/SKILL.md` before adding or removing code.
 
 ## Layout
 

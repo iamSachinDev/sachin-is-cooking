@@ -28,4 +28,4 @@ Never edit between `<!-- BEGIN GENERATED -->` and `<!-- END GENERATED -->`; the 
 | Contracts actually imported | imports of `@sic/contracts` in each workspace's `src/` |
 | Dockerfile, Kubernetes manifests, deploy workflow | `Dockerfile`, `infra/k8s/<p>/`, `.github/workflows/deploy-<p>.yml` |
 
-Related: `docs/company-context.md` (short summary loaded every session), `docs/adlc.md` (how work moves from idea to shipped).
+New here? `docs/guide.md` says how to approach the repo and how a spec-driven change starts. Related: `docs/company-context.md` (short summary loaded every session), `docs/adlc.md` (how work moves from idea to shipped).
