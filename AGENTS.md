@@ -35,6 +35,11 @@ Workspace scope is `@sic/*`. Globs in `pnpm-workspace.yaml` name every level exp
 - Commit `pnpm-lock.yaml` with the dependency change.
 - CI builds and type-checks only affected workspaces on pull requests.
 
+## Vendored skills
+
+- `.claude/skills/` also holds six engineering skills copied from `addyosmani/agent-skills` (source and commit in `.claude/skills/AGENT-SKILLS-SOURCE.md`): spec-driven-development, test-driven-development, code-review-and-quality, security-and-hardening, git-workflow-and-versioning, api-and-interface-design. Do not edit them; upgrade by re-copying.
+- Their examples use `npm`. In this repo use the pnpm commands above (`pnpm test`, `pnpm check-types`), and follow this file's rules when a skill disagrees.
+
 ## Triggers
 
 - When the user says "update readme file", delegate to the `readme-updater` subagent (`.claude/agents/readme-updater.md`) with the Agent tool, and relay its summary. Do not edit `README.md` yourself. In Codex, follow the steps in that file directly.
