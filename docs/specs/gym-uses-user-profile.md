@@ -1,6 +1,6 @@
 # Gym uses UserProfile
 
-Status: draft
+Status: planned
 Slug: gym-uses-user-profile
 Platforms touched: gym (`@sic/gym-api`); libraries/contracts only if the open question on a profile producer is answered that way
 Date: 13 Dec 2026
@@ -41,9 +41,15 @@ Contract change: none. `UserProfile` already exists in `libraries/contracts/src/
 
 ## Tasks
 
-Filled in by `/adlc-plan`. Small and ordered; each one testable.
+Approved by the user on 13 Dec 2026 (open questions left as the assumptions above). Small and ordered; each one testable. No `@sic/contracts` change, so no task touches `libraries/`. All paths are under `platforms/gym/services/api/` (workspace `@sic/gym-api`) unless stated. Test command for tasks 1 to 4: `pnpm --filter @sic/gym-api test` (this builds first).
 
-- [ ] 1. (to be planned)
+- [ ] 1. **Placeholder profile lookup.** Add `src/profiles.ts` with `userProfileFor(userId): UserProfile | undefined`, an in-memory map of two demo users with different `weightKg` (values are demo data, labelled as such). Imports `UserProfile` from `@sic/contracts`. Files: `src/profiles.ts`, `src/profiles.test.ts`. Test: a known id returns its profile; an unknown id returns `undefined`; the two demo users have different `weightKg`.
+- [ ] 2. **Calories from a profile.** Add `src/calories.ts` with a pure `caloriesBurned(profile, minutes): number`. The formula is a single labelled placeholder (proportional to `weightKg` and `minutes`); the real formula and its coefficient are [TBC] and must be confirmed by the user before this task is built. Files: `src/calories.ts`, `src/calories.test.ts`. Test: a heavier profile burns more than a lighter one for the same minutes; the result grows with minutes; the result is a number. Tests assert these relations only, never a specific coefficient.
+- [ ] 3. **Workout uses the profile.** Change `todaysWorkout` in `src/app.ts` to take a `UserProfile`, keep `minutes` at 45, and set `caloriesBurned` from task 2. Files: `src/app.ts`, `src/app.test.ts`. Test: for a demo profile the result has that profile's `id` as `userId`, `minutes` 45 and `caloriesBurned` equal to `caloriesBurned(profile, 45)`.
+- [ ] 4. **Route behaviour.** In `GET /workouts/today`, look up the profile: known id returns the `WorkoutSummary` (200); unknown id returns 404 with `{ "error": "user not found" }` (same `{ error }` shape as the existing 400); missing `userId` stays 400 with `{ "error": "userId is required" }`; `/health` unchanged. Update the existing test that used `userId=u1` to use a demo id. Files: `src/app.ts`, `src/app.test.ts`. Test (via `app.inject`): 200 for a demo id, 404 for an unknown id, 400 with no `userId`, `/health` still `{ status: "ok" }`, and two demo ids return different `caloriesBurned`.
+- [ ] 5. **Docs, facts and full check.** Update the route line in `platforms/gym/AGENTS.md` to mention the 404 and that gym now imports `UserProfile`; run `pnpm company:update`, so `company/linking.md` shows gym importing `UserProfile` and `company/platforms/gym.md` updates; then run the full verification. Files: `platforms/gym/AGENTS.md`, generated `company/` files. Test: `pnpm company:check` passes, `grep -rn "UserProfile" platforms/gym/services/api/src` shows the import from `@sic/contracts` only, and `pnpm build`, `pnpm check-types`, `pnpm test` all pass.
+
+Order matters: 1 and 2 are independent pure functions, 3 depends on both, 4 depends on 3, 5 last. Task 4 is the only task that changes the public route behaviour. A caller who sent an arbitrary `userId` now gets 404 instead of a workout; diet does not call this route today, so nothing in the repo is affected.
 
 ## Later
 
