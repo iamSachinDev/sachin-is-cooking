@@ -1,6 +1,6 @@
 # Fix the deploy workflows that fail on every push
 
-Status: building
+Status: shipped (9cd0405)
 Slug: fix-deploy-workflows
 Platforms touched: gym, vacation, diet (their deploy workflows only: `.github/workflows/deploy-gym.yml`, `deploy-vacation.yml`, `deploy-diet.yml`). No platform code and no `@sic/contracts` change.
 Date: 13 Dec 2026
