@@ -1,6 +1,6 @@
 # Secret scanning (gitleaks hook and CI)
 
-Status: building
+Status: shipped
 Slug: secret-scanning
 Platforms touched: none (repo-level). Files expected: `.githooks/pre-commit`, `.github/workflows/ci.yml`, `AGENTS.md` and `docs/guide.md` (how to enable the hook), possibly a `.gitleaks.toml`. No `@sic/contracts` change.
 Date: 13 Dec 2026
@@ -63,6 +63,12 @@ Order matters: 1 gives task 3 its version and checksum; 2 and 3 are otherwise in
 - Dependency vulnerability scanning (osv-scanner) and a policy job.
 - Pin third-party actions to commit SHAs across all workflows, with Dependabot keeping them current.
 - A `.gitleaks.toml` allowlist for known-safe fixtures if false positives appear.
+- Shipped in `947764b` on 13 Dec 2026 with these still open:
+  - Task 5 remainder: enable the hook in the maintainer's clone (`git config core.hooksPath .githooks`), and prove the CI failure path on a throwaway branch with a runtime-built fake secret (the `gitleaks` job passed on `947764b`; the failing case was never run on GitHub).
+  - Review advisory 1: `.githooks/pre-commit` can fail open if `git diff` itself errors (no pipefail in POSIX sh), contradicting its "fails closed" comment. Capture the `git diff` output and check its exit status first.
+  - Review advisory 4: `tools/scripts/test-pre-commit.sh` tests only `.env` and `.env.example`; add cases for `*.pem`, `*.p12`, `*.pfx`, `client_secret*.json`, uppercase names, subdirectories, renames and staged deletions.
+  - Review advisory 5: say in `AGENTS.md` and `docs/guide.md` that `git commit -n` skips the hook and CI is the backstop; consider required status checks on `main`.
+  - Review advisories 2, 3 and 7 (trailing-space file names, hyphenated `client-secret.json`, the hand-listed tool shim in test 3): low priority.
 
 ## Verification
 
