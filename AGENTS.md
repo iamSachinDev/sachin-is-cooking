@@ -39,6 +39,14 @@ Workspace scope is `@sic/*`. Globs in `pnpm-workspace.yaml` name every level exp
 
 - `company/` explains the whole company (start at `company/README.md`). Its facts are generated from the repo: after you add, change or remove a platform, run `pnpm company:update`; CI runs `pnpm company:check` and fails if it is stale. Never edit inside `<!-- BEGIN GENERATED -->` blocks or the generated platform table in `docs/company-context.md`; edit the source (a platform's `AGENTS.md` with its first-line purpose and `Produces:`, `Consumes:`, `Owner:` lines, its `package.json`, or `libraries/contracts`). The narrative is written only when the user runs `/update-company`.
 
+## Secret scanning
+
+- The repo is public: everything committed is published. Never commit secrets, `.env` files or keys.
+- Install gitleaks once (`brew install gitleaks`) and enable the pre-commit hook once per clone: `git config core.hooksPath .githooks`. The hook blocks staged `.env*` (not `.env.example`), `*.pem`, `*.p12`, `*.pfx` and `client_secret*.json`, then scans the staged changes with gitleaks. It fails closed: no gitleaks, no commit.
+- CI runs a `gitleaks` job over the full history on every pull request and push to `main`. It reports a count only, because the logs are public.
+- Scan commands: `gitleaks git --staged --redact -v --no-banner .` (staged), `gitleaks git --redact -v --no-banner .` (history). Keep `--redact`.
+- On a finding: stop, do not rewrite history, tell the maintainer. Test the hook with `tools/scripts/test-pre-commit.sh`.
+
 ## Life cycle (ADLC)
 
 - Work follows `docs/adlc.md`: Define, Plan, Build, Verify, Review, Ship, run by the user with `/adlc-spec`, `/adlc-plan`, `/adlc-build`, `/adlc-verify`, `/adlc-review`, `/adlc-ship` (files in `.claude/commands/`; in Codex, follow the same steps from those files). Stay in the current stage and stop at its gate; never start the next stage yourself. Specs live in `docs/specs/`, decisions in `docs/decisions/`.

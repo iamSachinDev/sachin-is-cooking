@@ -43,7 +43,8 @@ flowchart LR
    pnpm test
    ```
 3. Open the platform you will touch: its `AGENTS.md` first, then `services/<name>/src/`.
-4. Optional: install Graphify once (`uv tool install graphifyy`) and run `graphify update .`. See `README.md`.
+4. Turn on secret scanning once per clone: `brew install gitleaks`, then `git config core.hooksPath .githooks`. The repo is public, so this matters. Details in `AGENTS.md`.
+5. Optional: install Graphify once (`uv tool install graphifyy`) and run `graphify update .`. See `README.md`.
 
 ## 3. The rules that matter
 
@@ -148,4 +149,5 @@ Claude Code and Codex read the same `AGENTS.md`. Work on separate branches or gi
 | `company/` shows [TBC] for an owner or purpose | Fix the source: the platform's `AGENTS.md` first lines and `Owner:` line, then update |
 | A new contract import is flagged in `company/linking.md` | Add it to the platform's `Produces:` or `Consumes:` line |
 | Graphify hooks or `/graphify` misbehave | Check the CLI is installed (`graphify --version`); if not, `uv tool install graphifyy`. What the hooks do without it is untested |
+| A commit is blocked by the pre-commit hook | Read the message. If gitleaks is missing, `brew install gitleaks`. If it found a possible secret, stop, do not rewrite history, tell the maintainer. Details: `gitleaks git --staged --redact -v --no-banner .` |
 | Gym container build or Kubernetes manifests | Not yet tested end to end here: needs a Docker daemon (colima) and kubectl |
