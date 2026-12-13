@@ -1,0 +1,10 @@
+# Keep the graph about our code and docs, not vendored or generated material.
+.claude/skills/api-and-interface-design/
+.claude/skills/code-review-and-quality/
+.claude/skills/git-workflow-and-versioning/
+.claude/skills/security-and-hardening/
+.claude/skills/spec-driven-development/
+.claude/skills/test-driven-development/
+.claude/skills/graphify/
+.codex/
+graphify-out/
