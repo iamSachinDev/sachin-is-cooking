@@ -8,3 +8,9 @@ dist/
 *.log
 .serena/
 graphify-out/
+
+# Local agent state (ruflo); never commit
+.claude-flow/
+.swarm/
+.claude/proven-config.json
+.claude/.proven-config-version
