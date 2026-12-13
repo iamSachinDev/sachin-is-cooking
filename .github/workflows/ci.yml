@@ -26,6 +26,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Fails if company/ or the platform table in docs/company-context.md is stale.
+      - name: Check company facts are up to date
+        run: pnpm company:check
+
       # Pull requests: only workspaces changed against main (and their dependents).
       - name: Build and type-check (affected)
         if: github.event_name == 'pull_request'

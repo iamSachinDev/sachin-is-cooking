@@ -8,7 +8,9 @@
     "lint": "turbo run lint",
     "check-types": "turbo run check-types",
     "test": "turbo run test",
-    "deps:outdated": "pnpm outdated -r"
+    "deps:outdated": "pnpm outdated -r",
+    "company:update": "node tools/scripts/update-company.mjs",
+    "company:check": "node tools/scripts/update-company.mjs --check"
   },
   "devDependencies": {
     "turbo": "catalog:",

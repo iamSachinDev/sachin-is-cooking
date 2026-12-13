@@ -26,6 +26,7 @@ echo "Will remove:"
 echo "  $dir/"
 [[ -e "$root/$workflow" ]] && echo "  $workflow"
 [[ -d "$root/$k8s" ]] && echo "  $k8s/"
+[[ -f "$root/company/platforms/$name.md" ]] && echo "  company/platforms/$name.md"
 echo "  CODEOWNERS lines mentioning /$dir/"
 
 echo
@@ -43,6 +44,7 @@ fi
 rm -rf "${root:?}/$dir"
 rm -f "$root/$workflow"
 rm -rf "${root:?}/$k8s"
+rm -f "$root/company/platforms/$name.md"
 
 codeowners="$root/.github/CODEOWNERS"
 if [[ -f "$codeowners" ]]; then
@@ -51,7 +53,8 @@ if [[ -f "$codeowners" ]]; then
 fi
 
 echo
-echo "Removed. Reinstalling and rebuilding to surface anything that depended on $name..."
+echo "Removed. Refreshing company/ facts, then reinstalling and rebuilding to surface anything that depended on $name..."
 cd "$root"
+node tools/scripts/update-company.mjs || echo "company/ refresh failed; run 'pnpm company:update' after fixing the repo."
 pnpm install
 pnpm build

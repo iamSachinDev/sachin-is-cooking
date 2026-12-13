@@ -35,6 +35,10 @@ Workspace scope is `@sic/*`. Globs in `pnpm-workspace.yaml` name every level exp
 - Commit `pnpm-lock.yaml` with the dependency change.
 - CI builds and type-checks only affected workspaces on pull requests.
 
+## Company folder
+
+- `company/` explains the whole company (start at `company/README.md`). Its facts are generated from the repo: after you add, change or remove a platform, run `pnpm company:update`; CI runs `pnpm company:check` and fails if it is stale. Never edit inside `<!-- BEGIN GENERATED -->` blocks or the generated platform table in `docs/company-context.md`; edit the source (a platform's `AGENTS.md` with its first-line purpose and `Produces:`, `Consumes:`, `Owner:` lines, its `package.json`, or `libraries/contracts`). The narrative is written only when the user runs `/update-company`.
+
 ## Life cycle (ADLC)
 
 - Work follows `docs/adlc.md`: Define, Plan, Build, Verify, Review, Ship, run by the user with `/adlc-spec`, `/adlc-plan`, `/adlc-build`, `/adlc-verify`, `/adlc-review`, `/adlc-ship` (files in `.claude/commands/`; in Codex, follow the same steps from those files). Stay in the current stage and stop at its gate; never start the next stage yourself. Specs live in `docs/specs/`, decisions in `docs/decisions/`.
