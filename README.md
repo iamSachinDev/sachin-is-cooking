@@ -15,17 +15,20 @@ One company, one monorepo. Each product is a platform: **GymIsCooking**, **Vacat
 ```
 .
 ├── platforms/<platform>/        # one folder per product
-│   ├── services/<name>/         # backend services (web/ and mobile/ go beside it)
+│   ├── services/<name>/         # backend services (web/ and mobile/ go beside it; none yet)
 │   ├── AGENTS.md, CLAUDE.md     # platform context for Codex and Claude Code
 ├── libraries/
 │   ├── contracts/               # types shared between platforms
 │   ├── shared/                  # shared helpers
 │   └── typescript-config/       # base tsconfig
 ├── docs/company-context.md      # how the company and its platforms fit together
-├── tools/scripts/               # remove-platform.sh
-├── infra/k8s/<platform>/        # Kubernetes manifests (Terraform and shared infra later)
+├── tools/scripts/               # remove-platform.sh (tools/generators is empty for now)
+├── infra/k8s/gym/               # Kubernetes manifests, gym only so far (Terraform and shared infra later)
 ├── .github/                     # CI, per-platform deploy workflows, Dependabot, CODEOWNERS
-└── .claude/                     # shared skills and commands
+└── .claude/
+    ├── agents/                  # readme-updater subagent
+    ├── commands/                # /new-platform, /new-service
+    └── skills/                  # monorepo (ours) and six vendored engineering skills
 ```
 
 ## Getting started
@@ -36,6 +39,7 @@ Requires Node 24 and pnpm 11 (pinned in `package.json`).
 pnpm install
 pnpm build          # build everything, cached by Turborepo
 pnpm check-types    # type-check everything
+pnpm test           # run tests (builds first); gym is the only platform with a test script today
 node platforms/gym/services/api/dist/index.js
 ```
 
@@ -57,7 +61,11 @@ Rename a field in a contract and every platform that uses it fails to build in t
 
 ## Shared context
 
-Root `AGENTS.md` and `docs/company-context.md` hold company-wide context. Each platform has its own `AGENTS.md` (imported by `CLAUDE.md`). Claude Code and Codex load the nearest one for the folder they work in. Skills and commands live in `.claude/` (`/new-platform`, `/new-service`).
+Root `AGENTS.md` and `docs/company-context.md` hold company-wide context. Each platform has its own `AGENTS.md` (imported by `CLAUDE.md`). Claude Code and Codex load the nearest one for the folder they work in. Skills, commands and agents live in `.claude/`.
+
+- Commands: `/new-platform`, `/new-service`.
+- Skills: `monorepo` (how to add or remove platforms, services and libraries; ours) and six engineering skills vendored unchanged from `addyosmani/agent-skills`: spec-driven-development, test-driven-development, code-review-and-quality, security-and-hardening, git-workflow-and-versioning and api-and-interface-design. Source and commit are in `.claude/skills/AGENT-SKILLS-SOURCE.md`. Do not edit them; upgrade by re-copying from a newer commit. Their examples use `npm`; in this repo use pnpm.
+- Agent: `readme-updater` (`.claude/agents/readme-updater.md`) keeps this README current. Tell Claude Code "update readme file" and it delegates to that agent. In Codex, follow the steps in the agent file.
 
 ## Upgrading dependencies
 
