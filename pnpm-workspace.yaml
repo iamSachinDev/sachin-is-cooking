@@ -7,7 +7,7 @@ packages:
 # One version of each shared dependency for the whole company.
 # Workspaces reference these as "catalog:"; upgrade a version here and every project moves together.
 catalog:
-  "@types/node": ^22.0.0
+  "@types/node": ^26.6.12
   fastify: ^5.12.9
   turbo: ^2.11.14
   typescript: ^5.6.0
