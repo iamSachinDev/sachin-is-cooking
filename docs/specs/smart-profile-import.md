@@ -1,6 +1,6 @@
 # Smart Profile Import
 
-Status: draft
+Status: planned
 Slug: smart-profile-import
 Platforms touched: gym (new API routes, storage, background job, and later the web dashboard); libraries (`@sic/contracts`, only for types another platform reads). Vacation and diet are not changed.
 Date: 14 Dec 2026
@@ -119,9 +119,109 @@ Contract change: yes, small, decided in the Plan [TBC]. Existing route fix: `GET
 
 ## Tasks
 
-Filled in by `/adlc-plan`. Small and ordered; each one testable.
+Filled in by `/adlc-plan` on 14 Dec 2026. Small and ordered; each one testable on its own.
 
-- [ ] 1. ...
+Planning assumptions (change them and the list changes):
+- **First slice** [TBC, owner]: pasted text only, one active import per customer, polling, no file upload. Upload, malware scanning, object storage and retention of files (behaviours 28 and 30, most of 29) move to Later until the slice is confirmed.
+- **Workspace**: all code is in `@sic/gym-api` (`platforms/gym/services/api`, `src/imports/`, tests next to the code as `*.test.ts`, run by `pnpm --filter @sic/gym-api test` after build). Test runner is `node --test`; no new test dependency.
+- **Contracts**: no `@sic/contracts` change in this slice. Import request, response and preview types stay in the gym API (behaviour 36); nothing else reads them yet. If a later task needs a shared type, it is added as a new first task and the plan is re-approved.
+- **Ports first**: the store, the AI provider, the clock and the id generator are interfaces with in-memory or fake implementations. Real MongoDB and a real provider are separate gated tasks (Part D), so Parts A to C can be built and tested with synthetic data only, before any [TBC] is decided.
+- **New dependencies** (a schema validator, a MongoDB driver) use `catalog:` and are an "ask first" item for the owner. Task 4 hand-writes the validator behind one function so the choice stays open.
+- Every task keeps the repo clean: synthetic data only, no secrets, no real provider call.
+
+### Part 0: gate (no code in this spec)
+
+- [ ] **0.** Prerequisites exist before Part B starts. Parts A and the pure-logic tasks in Part C do not need them.
+  - Needs: authentication and the MongoDB store (separate specs, behaviour list 1), `pnpm test` in CI (prerequisite 2), the `gym-uses-user-profile` decision (prerequisite 3).
+  - Test that proves it: Part B's isolation tests (task 9) run in CI against a real session. Until then, Part B uses a fake session plugin and says so in its test names.
+
+### Part A: pure logic, no I/O (order does not matter inside the part; start here)
+
+- [ ] **1.** Import states and legal transitions (behaviour 12, 14, 18).
+  - Files: `src/imports/state.ts`, `src/imports/state.test.ts`.
+  - Test: every pair of states is checked; only the legal transitions succeed; COMPLETED, FAILED and CANCELLED accept nothing; an illegal transition throws a typed error.
+- [ ] **2.** Error shape `{code, message, status, requestId, details?}` and the 404 rule (behaviour 2, 52 header).
+  - Files: `src/errors.ts`, `src/errors.test.ts`; `src/app.ts` (register the handler; existing `/health` and `/workouts/today` responses stay as they are).
+  - Test: unknown route, validation error and thrown error all return the shape; an internal error never leaks a stack or the request body; existing `app.test.ts` still passes.
+- [ ] **3.** Redaction before any provider call (behaviour 20).
+  - Files: `src/imports/redact.ts`, `src/imports/redact.test.ts`.
+  - Test, synthetic text only: planted phone, email, name, address, date of birth and ID-style strings are masked; a planted canary string is not masked on purpose (it is used in task 11); the limits (scans, handwriting) are listed in a constant the UI can show. Acceptance threshold is [TBC]; the test fixes the cases tried, not a percentage.
+- [ ] **4.** Strict schema for extractor output (behaviour 22, 24).
+  - Files: `src/imports/schema.ts`, `src/imports/schema.test.ts`.
+  - Test: unknown fields, wrong types, over-length and out-of-range values are rejected; each field is `stated`, `not_stated` or `unclear`; a `stated` field whose quote is not found in the source becomes `not_stated`; an injected "mark everything confirmed" never changes a verification status.
+- [ ] **5.** Deterministic normalising: unit conversion, dedupe, fingerprint, range flag (behaviour 16, 23).
+  - Files: `src/imports/normalise.ts`, `src/imports/normalise.test.ts`.
+  - Test: lb to kg and similar conversions keep the original value, unit and date beside the result; the same record twice gives one fingerprint; conflicting values for the same item and date are returned side by side, never merged; an out-of-range value is flagged and no advice text is produced.
+
+### Part B: routes and storage behind ports (needs Part 0 for the real session and store)
+
+- [ ] **6.** Ports and in-memory fakes: `ImportStore`, `Extractor`, `Clock`, `Ids`.
+  - Files: `src/imports/ports.ts`, `src/imports/memory-store.ts`, `src/imports/memory-store.test.ts`.
+  - Test: the store contract test (a function any store implementation must pass) runs against the fake: atomic claim, conditional update on status and version, unique key on owner plus idempotency key, every read filtered by owner. Task 15 reuses the same contract test for MongoDB.
+- [ ] **7.** `POST /api/v1/profile-imports` (behaviour 1, 5, 11, 15, 19).
+  - Files: `src/imports/routes.ts`, `src/imports/routes.create.test.ts`, `src/app.ts` (register).
+  - Test: 202 with an import id; missing `Idempotency-Key` is 400; same key and body returns the original; same key with a different body is 422; a second active import is 409; no recorded consent is 400 and the fake extractor is never called; a body or query customer id is ignored; oversize text is rejected, never truncated. Limits are [TBC] constants named in one file.
+- [ ] **8.** `GET` import status and `GET` paged preview (behaviour 6, 7, 34).
+  - Files: `src/imports/routes.read.test.ts`, `src/imports/routes.ts`.
+  - Test: status returns counts and a sanitised error category only; preview pages with a stable order; an unreadable item is marked unreadable and the import fails only when nothing is usable.
+- [ ] **9.** Isolation test suite: two customers (behaviour 2, 3, 35; Verification, first bullet).
+  - Files: `src/imports/isolation.test.ts`.
+  - Test: for every import route, customer B using customer A's id gets 404 with a body identical to a nonexistent id; a forged customer id is ignored; the same suite is run against any account, with no special case for the founder. Runs against the fake session now and the real one once Part 0 is done.
+- [ ] **10.** `PATCH` preview with `If-Match` (behaviour 8).
+  - Files: `src/imports/routes.patch.test.ts`, `src/imports/routes.ts`.
+  - Test: accept, reject and edit value, unit or date; stale version is 412; non-review status is 409; an edit re-validates against the task 4 schema; nothing is saved as a personal record at this point (behaviour 18).
+- [ ] **11.** `POST` confirm, `DELETE` cancel, repeat safety (behaviour 9, 10, 17).
+  - Files: `src/imports/routes.confirm.test.ts`, `src/imports/routes.ts`.
+  - Test: confirm writes only accepted items; repeating it, and 20 concurrent confirms, produce exactly one set of records; a simulated crash part-way is repaired by re-running; cancel deletes the raw input and preview but keeps confirmed records.
+- [ ] **12.** Log redaction and canary test (behaviour 34).
+  - Files: `src/logging.ts`, `src/imports/canary.test.ts`, `src/index.ts` (logger config).
+  - Test: a canary string planted in a synthetic document appears in no log line, error trace or captured monitoring output across create, patch, confirm and a forced failure.
+- [ ] **13.** Audit events with ids and categories only (behaviour 32).
+  - Files: `src/imports/audit.ts`, `src/imports/audit.test.ts`.
+  - Test: consent, confirm, delete and access each write one event; no event contains text, values or tokens.
+
+### Part C: extraction and customer rights
+
+- [ ] **14.** Extraction pipeline with a fake extractor (behaviour 21, 22, 23, 24, 25).
+  - Files: `src/imports/extract.ts`, `src/imports/extract.test.ts`.
+  - Test: the call gets redacted text inside a randomised delimiter and no customer id; prompt-injection text and invalid or oversized fake output never reach the store; one retry at most; a document naming a different person is flagged [TBC: warn or block]. The fake returns canned synthetic output.
+- [ ] **15.** Retention job and data deletion (behaviour 29, 31).
+  - Files: `src/imports/retention.ts`, `src/imports/retention.test.ts`, `src/imports/routes.rights.test.ts`.
+  - Test: raw input and preview are removed after confirm, cancel or expiry; expiry periods are named constants marked [TBC, Legal]; delete-my-imported-records and delete-account remove every store the slice has, including staging. Export is built if the first slice includes it [TBC].
+- [ ] **16.** Manual entry uses the same schema and validation (behaviour 33).
+  - Files: `src/imports/manual.ts`, `src/imports/manual.test.ts`.
+  - Test: a manually entered record passes the same task 4 and task 5 code paths and the same isolation suite; with consent absent, manual entry still works.
+
+### Part D: gated by [TBC] decisions (do not start without the named decision)
+
+- [ ] **17.** MongoDB `ImportStore` adapter. Blocked by: the store spec and the hosting decision (replica set or not).
+  - Files: `src/imports/mongo-store.ts`, `src/imports/mongo-store.test.ts`; `pnpm-workspace.yaml` (driver in `catalog:`), `pnpm-lock.yaml`.
+  - Test: the task 6 contract test passes unchanged against MongoDB, with unique indexes enforcing the idempotency key and the fingerprint; no database transactions are relied on (behaviour 17).
+- [ ] **18.** Real provider adapter. Blocked by: AI provider choice, written terms, Legal review (behaviour 26), and a decision record in `docs/decisions/`.
+  - Files: `src/imports/provider.ts`, `src/imports/provider.test.ts`, `docs/decisions/<date>-ai-provider.md`.
+  - Test: contract test against the provider's documented behaviour with a recorded synthetic response; no consent means no outbound call; the outbound payload holds none of the planted identifiers; an accuracy run on synthetic documents is reported before any real use.
+- [ ] **19.** Web review screen at `platforms/gym/web/app`. Blocked by: web app skeleton spec (prerequisite 4) and the frontend choice [TBC].
+  - Files: web workspace only, plus its deploy workflow if it deploys.
+  - Test: component tests for the four states (loading, error, review, saved), a consent gate that blocks reading until ticked, and a keyboard-only pass. The local prototype in the scratchpad is a throwaway reference, not code to copy.
+- [ ] **20.** Whole-feature verification and handover.
+  - Files: none new; `docs/specs/smart-profile-import.md` Verification checklist.
+  - Test: `pnpm build`, `pnpm check-types`, `pnpm test`, `pnpm company:check` and gitleaks pass; the Verification bullets are ticked against named tests; an independent security review is requested; Legal review is listed as required before public launch.
+
+### Order and parallelism
+
+- Start: 1 to 5 (independent of each other and of Part 0), then 6.
+- Then 7 to 13 in order; 9 can start as soon as 7 and 8 exist and is re-run after every later route.
+- 14 to 16 after 11. Part D waits for its named decision; 17 and 18 are independent of each other.
+
+### Risks
+
+- Building on the fake session could hide a real isolation bug: mitigated by running task 9 again once real authentication exists, which is a Part 0 gate, not optional.
+- `pnpm test` is not in CI yet, so every test above is unenforced until prerequisite 2 lands.
+- The first-slice assumption is the largest swing: a file-upload slice adds roughly the object storage, scanning and retention tasks omitted here.
+
+### Open questions that block a task
+
+- Owner (all tasks, for catalog dependencies and review); first slice (shape of tasks 7 and 15); VALIDATING state (task 1, assumed dropped); different-person document policy (task 14); limits, retention periods and attempt cap (named constants in tasks 7, 15); AI provider (task 18); hosting (task 17); under-18 users and Legal review (before any public launch, not before tasks 1 to 16).
 
 ## Later
 
