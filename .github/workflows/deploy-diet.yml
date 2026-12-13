@@ -38,4 +38,5 @@ jobs:
 
       # Placeholder: replace with the real deploy. Target [TBC].
       - name: Deploy
-        run: echo "Deploying @sic/diet-api to ${{ inputs.environment || 'staging' }}: deploy target [TBC]"
+        run: |
+          echo "Deploying @sic/diet-api to ${{ inputs.environment || 'staging' }}: deploy target [TBC]"

@@ -32,4 +32,5 @@ jobs:
 
       # Placeholder: push the image to a registry and apply infra/k8s/gym. Registry and cluster [TBC].
       - name: Push and deploy
-        run: echo "Push $IMAGE and apply infra/k8s/gym to ${{ inputs.environment || 'staging' }}: registry and cluster [TBC]"
+        run: |
+          echo "Push $IMAGE and apply infra/k8s/gym to ${{ inputs.environment || 'staging' }}: registry and cluster [TBC]"
