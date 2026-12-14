@@ -1,6 +1,9 @@
 import type { WorkoutSummary } from "@sic/contracts";
-import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
 import { frameworkErrorHandler, registerErrorHandling } from "./errors.js";
+import type { ImportsDeps } from "./imports/ports.js";
+import { registerImportRoutes } from "./imports/routes.js";
+import { logOptions } from "./logging.js";
 
 /** Placeholder: returns a hard-coded workout until real data exists. */
 export function todaysWorkout(userId: string): WorkoutSummary {
@@ -12,27 +15,21 @@ export function todaysWorkout(userId: string): WorkoutSummary {
   };
 }
 
-// Request logs carry the method and the path only. The query string, headers and body are never logged: a query
-// can hold a token or imported text (spec behaviour 34).
-const requestLogSerializers = {
-  req(request: FastifyRequest) {
-    const url = request.url ?? "";
-    const q = url.indexOf("?");
-    return { method: request.method, path: q === -1 ? url : url.slice(0, q) };
-  },
-};
-
 export interface BuildAppOptions {
   /** Capture log lines (used by tests). When set, logging is on whatever NODE_ENV is. */
   logStream?: { write(line: string): void };
+  /** Log level when `logStream` is set (default "info"). Tests use "trace" to prove nothing leaks even there. */
+  logLevel?: string;
+  /** The import routes (spec Phase 1). Registered only when given: production passes nothing until Part 0. */
+  imports?: ImportsDeps;
 }
 
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const logger =
     options.logStream !== undefined
-      ? { level: "info", stream: options.logStream, serializers: requestLogSerializers }
+      ? { level: options.logLevel ?? "info", stream: options.logStream, ...logOptions }
       : process.env.NODE_ENV !== "test"
-        ? { serializers: requestLogSerializers }
+        ? { ...logOptions }
         : false;
   const app = Fastify({ logger, frameworkErrors: frameworkErrorHandler });
   registerErrorHandling(app);
@@ -48,6 +45,8 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     }
     return todaysWorkout(userId);
   });
+
+  if (options.imports !== undefined) registerImportRoutes(app, options.imports);
 
   return app;
 }
