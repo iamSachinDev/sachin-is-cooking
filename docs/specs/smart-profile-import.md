@@ -98,6 +98,16 @@ Assumptions to confirm under Open questions are marked. Statements are testable;
 36. `@sic/contracts` gains only types that another platform actually reads (for example normalised records that feed `UserProfile`). Import request, response and preview types stay in the gym platform until a second consumer exists. `UserProfile` stays minimal, with no health fields. Any contract change is listed first in the Plan and rebuilds every platform that uses it in the same PR. Platforms never import each other.
 37. New dependencies use `catalog:`. Hard-to-undo choices (database, AI provider, storage) get a record in `docs/decisions/`.
 
+### Nothing lost, everything shown (added 14 Dec 2026 at the owner's request)
+The pasted brief is one example of what a customer may bring. Any customer's submission, in any shape, follows the same rules.
+38. **Coverage.** Every non-empty line of the submitted text ends up in exactly one place: the source quote of a structured item, or an "unmapped" entry shown in the review. No line is dropped silently, whatever the extractor returns. A test rebuilds the submitted text from the items and the unmapped lines and finds nothing missing.
+39. **The customer decides what is discarded.** Each unmapped entry is shown with "Keep as a note" and "Discard". A kept note is saved as an item under "Other information". Nothing leaves the import without the customer's explicit choice; rejecting an item is that choice, not a loss. A claim the validator downgrades (behaviour 22) leaves its source line in the unmapped list, so it is still shown.
+40. **Open vocabulary.** An item key is not limited to a known list. An unknown key keeps the customer's own wording, value, unit and date, and is shown under "Other information" with a generic label.
+41. **Identifiers masked for the provider are not lost.** Redaction (behaviour 20) keeps a local placeholder map for the life of the import and restores the original text into the preview. The customer's own name, contact and address details can be saved to their profile if they confirm. They are never sent out. The map is deleted with the raw input (behaviour 29).
+42. **The dashboard shows every confirmed item.** Items are grouped by domain, and a section appears only for a domain that has confirmed data. Nothing confirmed is hidden or cut off: a long list is paged and states "showing x of y". The number of items on the dashboard equals the number of confirmed records. A customer with nothing yet sees a prompt to import, not an empty grid. No domain has a code path of its own for one customer.
+
+Behaviour 29 still applies: raw text and files are deleted after confirm, cancel or expiry. What survives is the information itself, as confirmed records and kept notes, with provenance.
+
 Contract change: yes, small, decided in the Plan [TBC]. Existing route fix: `GET /workouts/today?userId=` must stop trusting the query string once authentication exists (covered by the authentication prerequisite).
 
 ## Open questions
@@ -137,21 +147,50 @@ Planning assumptions (change them and the list changes):
 
 ### Part A: pure logic, no I/O (order does not matter inside the part; start here)
 
-- [ ] **1.** Import states and legal transitions (behaviour 12, 14, 18).
+- [x] **1.** Import states and legal transitions (behaviour 12, 14, 18).
   - Files: `src/imports/state.ts`, `src/imports/state.test.ts`.
   - Test: every pair of states is checked; only the legal transitions succeed; COMPLETED, FAILED and CANCELLED accept nothing; an illegal transition throws a typed error.
-- [ ] **2.** Error shape `{code, message, status, requestId, details?}` and the 404 rule (behaviour 2, 52 header).
+- [x] **2.** Error shape `{code, message, status, requestId, details?}` and the 404 rule (behaviour 2, 52 header).
   - Files: `src/errors.ts`, `src/errors.test.ts`; `src/app.ts` (register the handler; existing `/health` and `/workouts/today` responses stay as they are).
   - Test: unknown route, validation error and thrown error all return the shape; an internal error never leaks a stack or the request body; existing `app.test.ts` still passes.
-- [ ] **3.** Redaction before any provider call (behaviour 20).
+- [x] **3.** Redaction before any provider call (behaviour 20).
   - Files: `src/imports/redact.ts`, `src/imports/redact.test.ts`.
   - Test, synthetic text only: planted phone, email, name, address, date of birth and ID-style strings are masked; a planted canary string is not masked on purpose (it is used in task 11); the limits (scans, handwriting) are listed in a constant the UI can show. Acceptance threshold is [TBC]; the test fixes the cases tried, not a percentage.
-- [ ] **4.** Strict schema for extractor output (behaviour 22, 24).
+- [x] **4.** Strict schema for extractor output (behaviour 22, 24). Built with one addition inside the spec: an optional `referenceRange` field, so the printed range is preserved (behaviour 23 and 27).
   - Files: `src/imports/schema.ts`, `src/imports/schema.test.ts`.
   - Test: unknown fields, wrong types, over-length and out-of-range values are rejected; each field is `stated`, `not_stated` or `unclear`; a `stated` field whose quote is not found in the source becomes `not_stated`; an injected "mark everything confirmed" never changes a verification status.
-- [ ] **5.** Deterministic normalising: unit conversion, dedupe, fingerprint, range flag (behaviour 16, 23).
+- [x] **5.** Deterministic normalising: unit conversion, dedupe, fingerprint, range flag (behaviour 16, 23).
   - Files: `src/imports/normalise.ts`, `src/imports/normalise.test.ts`.
   - Test: lb to kg and similar conversions keep the original value, unit and date beside the result; the same record twice gives one fingerprint; conflicting values for the same item and date are returned side by side, never merged; an out-of-range value is flagged and no advice text is produced.
+- [x] **Review fixes for tasks 1 to 5 (14 Dec 2026, from the independent review; each had a failing test first).** Inside the existing behaviours, no new scope.
+  - Fixed (blocking): unit names such as `constructor` no longer resolve to `Object.prototype` (`normalise.ts`); an `unclear` item with an unmatched quote can no longer carry a number, and a downgraded or `not_stated` item clears unit, date, basis, plan status and range (`schema.ts`); label patterns no longer cross lines or mask measurement lines such as `Exercise name: Bench press 80 kg`; Aadhaar needs a label unless hyphenated, so number runs like `Calories 2100 2300 2500` are left alone (`redact.ts`).
+  - Fixed (finding 6, more identifier shapes): `MRN is 12345`, `DOB 12/03/1990`, initials and long titled names, lowercase PAN, landline and international numbers, passport, voter and policy numbers. Two limits added to `REDACTION_LIMITS`. The acceptance threshold is still [TBC].
+  - Fixed (small advisories): fingerprint now includes basis and plan status, and a conflict needs different values (advisory 7); `stated` needs a quote of at least 3 characters that contains the value (advisory 10); 401, 403, 409, 412, 422 and 429 have their own codes (advisory 12).
+  - Not fixed, deferred: lb/kg rounding in the dedupe key (advisory 8, deliberate: it is how a pound and a kg reading count as one record); range-unit and sex-specific range parsing (9); `constructor` as a key (11); sequential request ids (13); quadratic redaction cost, cap input length first (14); placeholder restore map (15, task 22); null-value items surfaced as unmapped (16, task 21).
+  - Added after the first Verify (14 Dec 2026): 44 edge-case tests across the five modules; `state.ts` now looks states up in a `Map`, so a stored string such as `constructor` is an unknown state and not a `TypeError` (found by the new tests).
+- [x] **Second review fixes (14 Dec 2026; each had a failing test first).**
+  - Fixed (blocking): the error handler no longer fails on a thrown `null`, string or number, so nothing internal is sent (`errors.ts`); a number must appear in its quote for `unclear` as well as `stated` (`schema.ts`); a unit, date or printed range is kept only when its text is in the source, so a range flag can not come from an invented range (`schema.ts`); redaction now masks dash separators (`MRN - 12345`), long Aadhaar labels (`Aadhaar card number:`), ordinal and year-only birth dates and `Born`, lowercase, long, bracketed and accented names after an explicit `Name:` label (`redact.ts`).
+  - Fixed (advisory 8): a malformed URL such as `/%zz` now gets the shared 400 body and a request id, with the path not echoed (`frameworkErrors` in `app.ts`).
+  - Fixed (advisory 6): a comma counts as a thousands separator only in a real grouping, and a dash inside a range is not a minus sign, so `10,5 kg` and `Sets 8,10,12` no longer give 105 or 81012 (`schema.ts`).
+  - Changed on purpose: an explicit `Name:` label at the start of a line masks the rest of that line up to a comma, even when the value is lowercase or long. A line that starts `Name: Bench press 80 kg` is therefore masked; the trade is privacy over a rare line.
+  - Not fixed, deferred: quadratic redaction cost needs an input cap with the route (5); bare 10-digit number pairs read as a phone number (7); a 5xx `ApiError` is not logged (9, unverified); a dropped duplicate loses its quote, needed for task 21 coverage (10); a printed range is compared without its unit (11, same as 9 above).
+- [x] **Third review fixes (14 Dec 2026; each had a failing test first; 135 tests).**
+  - Fixed (blocking): a unit or printed range is kept only when it is a whole word in the item's own quote, so a `150 lb` on another line no longer converts an `80 kg` item and `k` or `g` are not found inside `kg`; a date may still come from a heading anywhere in the source (`schema.ts`). An `ApiError` status outside 400 to 599 returns the shared 500 and the handler itself can no longer fail, so Fastify's own body never goes out (`errors.ts`). Emails with accented or non-Latin letters are masked. More shapes are masked: year-first birth dates, Client, Customer, First, Last name labels, bullets and table cells, Member, Insurance and Account IDs, a spaced PAN, spaced and hyphenated phones, addresses that continue over comma-ended lines, and text with zero-width characters, full-width digits or non-breaking spaces (`redact.ts`).
+  - Fixed (advisory): redaction refuses input over `MAX_REDACT_CHARS` (100,000) with a fixed error and never truncates, so the 5 to 22 second cases now take under 10 ms at the cap; `Epic 5x5 program` and `Card 3 of 5` are no longer masked; a stated text value under 3 characters is downgraded; request logs keep the method and path only, never the query string, headers or body.
+  - Not fixed, on purpose: rounding in the dedupe key still merges 150 lb and 150.01 lb (advisory 6, the same deliberate trade as above). The route must still reject oversized bodies before it calls redaction (Part B).
+  - Still open, listed in `REDACTION_LIMITS`: an identifier split across lines (for example an Aadhaar number broken at a line end), the cell under a `Name` table header, a three-number line shaped like a phone number, and any format not listed. The acceptance threshold for redaction is still [TBC] and is the user's decision.
+- [x] **Fourth review fixes (14 Dec 2026; each had a failing test first; 165 tests).**
+  - Fixed (blocking): a table-cell label followed by about 100,000 spaces no longer blocks for 8 seconds (now about 5 ms; the slowest adversarial input at the cap is 5 ms); the Unicode normalisation no longer rewrites units, so `x10⁹/L`, `10³/µL`, `kg/m²`, `℃`, `µg` and `½` reach the provider as written (only zero-width characters are removed, full-width ASCII is mapped to ASCII and Unicode spaces become plain spaces); a unit must stand right after its value in the quote, so `kg` is rejected in `BMI 24 kg/m2`, `mg` in `5 mg/dL` and `ft` in `Weight 70 kg ft`, while `kg/m2`, `mg/dL`, `x10^9/L`, `°C`, `%`, `µg/L` and `80kg` are kept; `UHID No:`, `MRN No.:`, `Patient ID Number:`, `Membership ID:`, `Residential`, `Permanent`, `Patient` and `Current Address:` and `Patient's Name:` are masked.
+  - Fixed (advisory): an 11-digit phone with a leading 0, a tab after `Name`, a `| Address |` table cell, a name and address on one line, `Aadhaar number is`, upper-case titles such as `MR.`, and `Sample ID` or `Order No` numbers, which are masked as `[ID]` and never as a phone; an error status of 418, 451, 499 or 400.5 gives matching HTTP status, body status and code (a client status with no table entry is a plain 400, an `ApiError` keeps its own status); `℃` equals `°C`, a numeric string such as `"12.5"` counts as the number, and a merged near-duplicate reading is now listed in `nearDuplicates` instead of being dropped silently.
+  - Not changed on purpose: rounding in the dedupe key (150 lb and 150.01 lb still count as one record, now shown in `nearDuplicates`); a model that changes `µ` to `μ` in its quote has the item downgraded, which is counted.
+  - Open for Part B: the route must decide which text it passes to extraction as `source` (the text sent to the provider, which now differs from the original only by removed zero-width characters, full-width ASCII and Unicode spaces).
+  - New limits listed in `REDACTION_LIMITS`: a tab-separated `Name` header also masks the next word, an upper-case title can mask a heading such as `MR IMAGING REPORT`, and reference numbers may be hidden.
+- [x] **Fifth review fixes (14 Dec 2026; 192 tests).**
+  - Fixed (blocking): an `ApiError` whose `details` cannot be serialised (BigInt, circular, throwing `toJSON` or getter, Symbol, over 64 KB) no longer sends Fastify's own message; the details are dropped and the error's own status, code and message are sent (`errors.ts`). The date check in `schema.ts` is linear (100 items against a 100,000-character source: 107 ms, was 1.3 s) and `parseExtraction` refuses a source over `MAX_SOURCE_CHARS` (100,000) with `source_too_large`. Common gym-form labels are masked: Member Name, Member No, Client ID, Customer ID, Registration No, Reg No, MR No and Address Line N (`redact.ts`).
+  - Fixed (advisory): a unit must be on the same line as its value; `ft-lb` and `Run 5 in 30 min` keep no unit; `1.5e3`, `1e3` and `x10^9` no longer supply a wrong value; `nearDuplicates` stores a `keptFingerprint` and clips quotes to 120 characters (99 near-duplicates: about 28 KB, was 137 KB); more name and id labels (Applicant, Guardian, Nominee, Employee, Guest, Emergency Contact, Pt Name, Contact Person, PID, Card No, IPD and OP No, `Passport #`), dashes and `=` after `Name`, `Smt`, `Shri`, `Master`, `S/o`, `W/o`, `D/o`, `Birthday`, `D O B`, `12 / 03 / 1994` and `98765.43210`; `Client: Hb 13.5 g/dL`, `Ref no: 10-12 reps` and `Visit number 12` are no longer masked.
+  - Process note: the schema fork wrote its new tests and fixes together and did not watch every test fail first; the main session re-probed those cases against the built code and all passed.
+  - Still open, listed in `REDACTION_LIMITS`: short reference numbers such as `Sample ID 1234` may be left unmasked, a name followed by a number after a bare `Client:` label may be left, a lower-case `s/o` is not read as a name, plus the earlier limits. The `kg` and `lb` readings of one weight are listed in `nearDuplicates`, which is noisy but harmless.
+- [x] **Sixth review (14 Dec 2026; fresh reviewer; 192 tests): no blocking finding. Part A review gate passed.** A reproduced-failure rule applied: redaction shapes outside the common labelled forms count as advisory (the acceptance threshold is still [TBC]). 11 of 14 mutations were caught by tests; 3 did not apply and are unverified (unit-follows-value check, `MAX_ITEMS` cap, redaction size cap). Three advisories, moved to Later: see "Part A advisories from the sixth review" under Later.
 
 ### Part B: routes and storage behind ports (needs Part 0 for the real session and store)
 
@@ -207,9 +246,24 @@ Planning assumptions (change them and the list changes):
   - Files: none new; `docs/specs/smart-profile-import.md` Verification checklist.
   - Test: `pnpm build`, `pnpm check-types`, `pnpm test`, `pnpm company:check` and gitleaks pass; the Verification bullets are ticked against named tests; an independent security review is requested; Legal review is listed as required before public launch.
 
+### Part E: nothing lost, everything shown (proposed 14 Dec 2026; needs approval)
+
+- [ ] **21.** Coverage of the submitted text (behaviour 38, 39).
+  - Files: `src/imports/coverage.ts`, `src/imports/coverage.test.ts`.
+  - Test, synthetic text: every non-empty line is matched to an item quote or returned as unmapped; text rebuilt from items plus unmapped lines contains every input line; a downgraded claim leaves its line in the unmapped list; a prompt-injection line is kept as a line, never run; an empty or one-line input works.
+- [ ] **22.** Restore masked identifiers locally (behaviour 41). Changes the task 3 module.
+  - Files: `src/imports/redact.ts`, `src/imports/redact.test.ts`.
+  - Test: `redactForProvider` also returns a placeholder map; restoring the masked text gives back the original exactly; the map is separate from the text sent out, so the outbound text still holds none of the planted identifiers; all existing task 3 tests keep passing.
+- [ ] **23.** Key registry and dashboard grouping, pure logic (behaviour 40, 42).
+  - Files: `src/imports/registry.ts`, `src/imports/registry.test.ts`.
+  - Test: known keys map to a domain and label; an unknown key goes to "Other information" with the customer's wording; every record appears exactly once across the sections (counts match); no empty sections; profiles shaped as diet only, labs only, mixed, and unknown keys each group correctly; nothing is specific to one customer.
+- [ ] **24.** Read route that returns the grouped dashboard (behaviour 42). After task 11.
+  - Files: `src/imports/routes.profile.test.ts`, `src/imports/routes.ts`.
+  - Test: the sections hold exactly the confirmed records of the session owner, with a total equal to their count; another customer's data never appears (joins the task 9 isolation suite); an owner with none gets an empty result with an import prompt. The web screen that draws it is part of task 19, which must show every section and an "x of y" paging line.
+
 ### Order and parallelism
 
-- Start: 1 to 5 (independent of each other and of Part 0), then 6.
+- Start: 1 to 5 (independent of each other and of Part 0), then 6. Tasks 21 to 23 are also pure logic and can start now once approved; task 22 changes task 3's module.
 - Then 7 to 13 in order; 9 can start as soon as 7 and 8 exist and is re-run after every later route.
 - 14 to 16 after 11. Part D waits for its named decision; 17 and 18 are independent of each other.
 
@@ -229,6 +283,11 @@ Planning assumptions (change them and the list changes):
 - Undo of a completed import; a separate worker deployment; transactions.
 - Smarter identifier detection, break-glass admin tooling with an approval workflow, automated backup purge, access anomaly detection, per-field encryption if deferred, a penetration test, a self-hosted model option.
 - Indian-language consent notices and a Consent Manager integration (if Legal advises).
+- Part A advisories from the sixth review (14 Dec 2026), not fixed:
+  - `schema.ts` `quoteContainsValue`: a string value that looks like a number is checked by plain substring, so `"120"` is accepted from `BP 1200`; a numeric `12` is accepted from `Date 12/03/2020` because any number token in the quote counts. Fix: a plain-number string must equal a value token. Low risk while the provider sends numbers as numbers.
+  - `redact.ts`: `Addr: 12 Road Mumbai` is not masked (`Addr` is not a listed label). Add the label or list it in `REDACTION_LIMITS`.
+  - `errors.ts`: `ApiError` message and details go to the client as written (details capped at 64 KB). Part B must never put imported text or provider output in them; add a test that fails if a route passes a raw provider response.
+  - Three mutations were unverified (unit-follows-value check, `MAX_ITEMS` cap, redaction size cap): add tests that fail if those are removed.
 
 ## Verification
 
