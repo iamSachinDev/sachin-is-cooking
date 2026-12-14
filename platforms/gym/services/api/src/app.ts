@@ -1,5 +1,6 @@
 import type { WorkoutSummary } from "@sic/contracts";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import { frameworkErrorHandler, registerErrorHandling } from "./errors.js";
 
 /** Placeholder: returns a hard-coded workout until real data exists. */
 export function todaysWorkout(userId: string): WorkoutSummary {
@@ -11,8 +12,30 @@ export function todaysWorkout(userId: string): WorkoutSummary {
   };
 }
 
-export function buildApp(): FastifyInstance {
-  const app = Fastify({ logger: process.env.NODE_ENV !== "test" });
+// Request logs carry the method and the path only. The query string, headers and body are never logged: a query
+// can hold a token or imported text (spec behaviour 34).
+const requestLogSerializers = {
+  req(request: FastifyRequest) {
+    const url = request.url ?? "";
+    const q = url.indexOf("?");
+    return { method: request.method, path: q === -1 ? url : url.slice(0, q) };
+  },
+};
+
+export interface BuildAppOptions {
+  /** Capture log lines (used by tests). When set, logging is on whatever NODE_ENV is. */
+  logStream?: { write(line: string): void };
+}
+
+export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
+  const logger =
+    options.logStream !== undefined
+      ? { level: "info", stream: options.logStream, serializers: requestLogSerializers }
+      : process.env.NODE_ENV !== "test"
+        ? { serializers: requestLogSerializers }
+        : false;
+  const app = Fastify({ logger, frameworkErrors: frameworkErrorHandler });
+  registerErrorHandling(app);
 
   // Liveness/readiness probe target for Kubernetes and Docker.
   app.get("/health", async () => ({ status: "ok" }));
