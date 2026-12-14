@@ -194,28 +194,31 @@ Planning assumptions (change them and the list changes):
 
 ### Part B: routes and storage behind ports (needs Part 0 for the real session and store)
 
-- [ ] **6.** Ports and in-memory fakes: `ImportStore`, `Extractor`, `Clock`, `Ids`.
+**Phase 1 cut (14 Dec 2026, at the owner's instruction: "Phase 1 is tasks 6 to 9 and 12").** Phase 1 is information capture and display: tasks 6, 7, 8, 9 and 12. Tasks 10 (edit), 11 (confirm and cancel) and 13 (audit events) are not in Phase 1; they are listed under Later and keep their numbers and text below. In Phase 1 nothing is saved as a personal record: an import reaches a readable preview and stops (behaviour 18 holds by construction). Task 12's canary test covers create, read and a forced failure only (patch and confirm join it when tasks 10 and 11 are built). Part 0 and the [TBC] consent wording still apply to task 7.
+
+- [x] **6.** Ports and in-memory fakes: `ImportStore`, `Extractor`, `Clock`, `Ids`. Built 14 Dec 2026 (`ports.ts`, `limits.ts`, `memory-store.ts`, `fakes.ts`, `store-contract.ts`; 19 tests, one mutation check).
   - Files: `src/imports/ports.ts`, `src/imports/memory-store.ts`, `src/imports/memory-store.test.ts`.
   - Test: the store contract test (a function any store implementation must pass) runs against the fake: atomic claim, conditional update on status and version, unique key on owner plus idempotency key, every read filtered by owner. Task 15 reuses the same contract test for MongoDB.
-- [ ] **7.** `POST /api/v1/profile-imports` (behaviour 1, 5, 11, 15, 19).
+- [x] **7.** `POST /api/v1/profile-imports` (behaviour 1, 5, 11, 15, 19). Built 14 Dec 2026 (`routes.ts`, `routes.create.test.ts`; registered in `app.ts` only when `imports` deps are given, so nothing is exposed until Part 0). Choices: replay returns 202 with the original id and does not call the extractor again; an unknown body field (including `customerId`) is 400; processing runs inline before the 202 (the real worker is a later task); limits are [TBC] placeholders in `limits.ts`.
   - Files: `src/imports/routes.ts`, `src/imports/routes.create.test.ts`, `src/app.ts` (register).
   - Test: 202 with an import id; missing `Idempotency-Key` is 400; same key and body returns the original; same key with a different body is 422; a second active import is 409; no recorded consent is 400 and the fake extractor is never called; a body or query customer id is ignored; oversize text is rejected, never truncated. Limits are [TBC] constants named in one file.
-- [ ] **8.** `GET` import status and `GET` paged preview (behaviour 6, 7, 34).
+- [x] **8.** `GET` import status and `GET` paged preview (behaviour 6, 7, 34). Built 14 Dec 2026 (`routes.read.test.ts`). A preview that does not exist yet is 409 `PREVIEW_NOT_READY`; a bad `limit` or `offset` is 400, never clamped; a malformed id is a 404 without touching the store.
   - Files: `src/imports/routes.read.test.ts`, `src/imports/routes.ts`.
   - Test: status returns counts and a sanitised error category only; preview pages with a stable order; an unreadable item is marked unreadable and the import fails only when nothing is usable.
-- [ ] **9.** Isolation test suite: two customers (behaviour 2, 3, 35; Verification, first bullet).
+- [x] **9.** Isolation test suite: two customers (behaviour 2, 3, 35; Verification, first bullet). Built 14 Dec 2026 (`isolation.test.ts`, 11 tests, 8 mutations caught; a guard fails the suite if an import route is added without an isolation case). Runs on a fake session; re-run against the real one when Part 0 exists. The source scan needs the api folder as the working directory (as `pnpm test` runs it).
   - Files: `src/imports/isolation.test.ts`.
   - Test: for every import route, customer B using customer A's id gets 404 with a body identical to a nonexistent id; a forged customer id is ignored; the same suite is run against any account, with no special case for the founder. Runs against the fake session now and the real one once Part 0 is done.
-- [ ] **10.** `PATCH` preview with `If-Match` (behaviour 8).
+- [ ] **10.** [Later, not Phase 1] `PATCH` preview with `If-Match` (behaviour 8).
   - Files: `src/imports/routes.patch.test.ts`, `src/imports/routes.ts`.
   - Test: accept, reject and edit value, unit or date; stale version is 412; non-review status is 409; an edit re-validates against the task 4 schema; nothing is saved as a personal record at this point (behaviour 18).
-- [ ] **11.** `POST` confirm, `DELETE` cancel, repeat safety (behaviour 9, 10, 17).
+- [ ] **11.** [Later, not Phase 1] `POST` confirm, `DELETE` cancel, repeat safety (behaviour 9, 10, 17).
   - Files: `src/imports/routes.confirm.test.ts`, `src/imports/routes.ts`.
   - Test: confirm writes only accepted items; repeating it, and 20 concurrent confirms, produce exactly one set of records; a simulated crash part-way is repaired by re-running; cancel deletes the raw input and preview but keeps confirmed records.
-- [ ] **12.** Log redaction and canary test (behaviour 34).
+- [x] **12.** Log redaction and canary test (behaviour 34). Built 14 Dec 2026 (`logging.ts`, `canary.test.ts`, 16 tests; `app.ts` logger config). Red first: the real request path leaked a canary placed in a path segment. Request logs now carry the method and the matched route pattern only; errors log class name, status and category, never message or stack. Import ids are no longer in logs (use `requestId`). The monitoring vendor is [TBC]; its body capture must be disabled there, which this code cannot enforce. The canary covers create, read and forced failures; patch and confirm join it when tasks 10 and 11 are built.
   - Files: `src/logging.ts`, `src/imports/canary.test.ts`, `src/index.ts` (logger config).
   - Test: a canary string planted in a synthetic document appears in no log line, error trace or captured monitoring output across create, patch, confirm and a forced failure.
-- [ ] **13.** Audit events with ids and categories only (behaviour 32).
+- [x] **Phase 1 review (14 Dec 2026; fresh reviewer; 265 tests): no blocking finding.** Fixed after it (274 tests): item 1, a failure after the import is created (a store error, or an extractor that never answers) left it in CREATED or PROCESSING and blocked the customer with 409, with nothing in Phase 1 able to clear it; now any such failure ends it as FAILED `processing_error`, the extractor has a timeout (`EXTRACT_TIMEOUT_MS`, [TBC] placeholder, failure `extraction_timeout`), and the client still gets the shared 500 with no leak; item 4, a test that a whitespace-only text is 400 with no extractor call. Three mutations (whitespace check, mark-failed, timeout) are caught by `routes.failure.test.ts`. Advisories 2, 3 and 5 moved to Later.
+- [ ] **13.** [Later, not Phase 1] Audit events with ids and categories only (behaviour 32).
   - Files: `src/imports/audit.ts`, `src/imports/audit.test.ts`.
   - Test: consent, confirm, delete and access each write one event; no event contains text, values or tokens.
 
@@ -264,7 +267,7 @@ Planning assumptions (change them and the list changes):
 ### Order and parallelism
 
 - Start: 1 to 5 (independent of each other and of Part 0), then 6. Tasks 21 to 23 are also pure logic and can start now once approved; task 22 changes task 3's module.
-- Then 7 to 13 in order; 9 can start as soon as 7 and 8 exist and is re-run after every later route.
+- Phase 1: 7, 8, 9 and 12 in order after 6; 9 can start as soon as 7 and 8 exist and is re-run after every later route. Tasks 10, 11 and 13 follow later, in order.
 - 14 to 16 after 11. Part D waits for its named decision; 17 and 18 are independent of each other.
 
 ### Risks
@@ -283,6 +286,8 @@ Planning assumptions (change them and the list changes):
 - Undo of a completed import; a separate worker deployment; transactions.
 - Smarter identifier detection, break-glass admin tooling with an approval workflow, automated backup purge, access anomaly detection, per-field encryption if deferred, a penetration test, a self-hosted model option.
 - Indian-language consent notices and a Consent Manager integration (if Legal advises).
+- Phase 1 advisories from the review (14 Dec 2026), not fixed: (2) `logging.ts` logs the first path segment of an unmatched path, up to 64 characters, so a client can write text into logs; log `/unmatched` instead (an existing test in `errors.test.ts` expects `/nope`). (3) `memory-store.ts` `create` with an id that already exists for the same owner overwrites the old record; a MongoDB store would reject a duplicate id, so reject it here and add a contract test. (5) `requestHash` is an unsalted SHA-256 of the text; for the Part 0 data-store review, since a short, low-entropy text could be guessed from it.
+- Part B tasks outside Phase 1 (14 Dec 2026): 10 (edit the preview with `If-Match`), 11 (confirm, cancel and repeat safety; this is what writes personal records), 13 (audit events). Tasks 14 to 16 and 24 follow task 11, so they wait with it. The canary test (task 12) must be extended to patch and confirm when 10 and 11 are built.
 - Part A advisories from the sixth review (14 Dec 2026), not fixed:
   - `schema.ts` `quoteContainsValue`: a string value that looks like a number is checked by plain substring, so `"120"` is accepted from `BP 1200`; a numeric `12` is accepted from `Date 12/03/2020` because any number token in the quote counts. Fix: a plain-number string must equal a value token. Low risk while the provider sends numbers as numbers.
   - `redact.ts`: `Addr: 12 Road Mumbai` is not masked (`Addr` is not a listed label). Add the label or list it in `REDACTION_LIMITS`.
