@@ -24,7 +24,7 @@ jobs:
     env:
       IMAGE: gym-api:${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Builds from the repo root; the Dockerfile prunes the monorepo to gym and its libraries.
       - name: Build image
